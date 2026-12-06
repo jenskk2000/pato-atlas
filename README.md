@@ -1,6 +1,8 @@
 # Pathology atlas as a private website (Cloudflare)
 
-Address: https://pato-atlas.pato-atlas-site.workers.dev (password protected, HTTP Basic Auth; the username can be anything).
+Address: https://pato-atlas.pato-atlas-site.workers.dev
+
+Login: Cloudflare Access (team `floral-moon-df51`). Approved people type their e-mail and get a one-time code; the session lasts 30 days. Add or remove people in the Cloudflare dashboard: Zero Trust > Access > Applications > "Pathology atlas" > policy "Approved students". The Worker also checks the Access token itself (`ACCESS_TEAM`, `ACCESS_AUD` in `wrangler.jsonc`); if those are removed it falls back to the old shared password (`SITE_PASSWORD`).
 
 A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its own: zoom and lecture clips are served from Cloudflare's private storage, not from claude.ai, UiO or Panopto. The Claude artifacts are unchanged and still work.
 
@@ -8,7 +10,7 @@ A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its
 | Part | Where |
 |---|---|
 | Site files (atlas, quiz, images, `zoom.html`, `osd.min.js`) | `public/` -> Workers static assets |
-| Password lock and media serving | `src/worker.js` (secret `SITE_PASSWORD`) |
+| Login check and media serving | `src/worker.js` |
 | Zoom tiles `dz/<id>/<level>/<x>_<y>.webp`, clips `clips/<id>/<n>.mp4` | R2 bucket `pato-atlas-media` (private) |
 | Zoom levels and clip list | `public/zoommeta.js` (made by `build_meta.py`) |
 
@@ -19,7 +21,7 @@ A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its
 
 ## Common tasks
 - Change the site: edit `public/`, then `npx wrangler@4 deploy` in this folder.
-- Change password: `npx wrangler@4 secret put SITE_PASSWORD` (typed by the user).
-- Upload media again: deploy with the `/_upload/` route and set the secret `UPLOAD_TOKEN`, then run `python3 upload_media.py clips|tiles [ids]` (skips keys in `work/tmp/pato-atlas-site/uploaded.txt`). The route only works while `UPLOAD_TOKEN` is set; delete it afterwards with `npx wrangler@4 secret delete UPLOAD_TOKEN`.
+- Add a student: add their e-mail to the "Approved students" policy (see Login above).
+- Upload media again: `python3 upload_media.py` is for the old Worker route (removed). Use `upload_rest.py` instead, which puts files straight into R2 with wrangler (`WRANGLER=<path to wrangler> python3 upload_rest.py`), skipping keys in `work/tmp/pato-atlas-site/uploaded.txt`.
 
 UiO material: private use only. Keep the password lock and keep the bucket private.

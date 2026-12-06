@@ -15,6 +15,24 @@ function authorised(req, env) {
   return d === 0;
 }
 
+// Cloudflare Access: verify the signed login token Access adds to every request.
+let jwks = null, jwksAt = 0;
+const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+async function accessOK(req, env) {
+  const tok = req.headers.get("Cf-Access-Jwt-Assertion"); if (!tok) return false;
+  const [h, p, sig] = tok.split("."); if (!sig) return false;
+  try {
+    const head = JSON.parse(new TextDecoder().decode(b64u(h))), body = JSON.parse(new TextDecoder().decode(b64u(p)));
+    const now = Date.now() / 1000;
+    if (body.iss !== `https://${env.ACCESS_TEAM}` || !(Array.isArray(body.aud) ? body.aud : [body.aud]).includes(env.ACCESS_AUD)) return false;
+    if (!(body.exp > now) || (body.nbf && body.nbf > now + 60)) return false;
+    if (!jwks || Date.now() - jwksAt > 3600e3) { jwks = (await (await fetch(`https://${env.ACCESS_TEAM}/cdn-cgi/access/certs`)).json()).keys; jwksAt = Date.now(); }
+    const jwk = jwks.find(k => k.kid === head.kid); if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), new TextEncoder().encode(`${h}.${p}`));
+  } catch { return false; }
+}
+
 function parseRange(h, size) {
   const m = /^bytes=(\d*)-(\d*)$/.exec(h || ""); if (!m) return null;
   let start, end;
@@ -41,20 +59,10 @@ async function media(req, env, key) {
 
 export default {
   async fetch(req, env) {
-    // Temporary upload route for the initial media upload; only active while UPLOAD_TOKEN is set.
-    const u0 = new URL(req.url);
-    if (u0.pathname.startsWith("/_upload/") && env.UPLOAD_TOKEN) {
-      if (req.method !== "PUT" || req.headers.get("X-Upload-Token") !== env.UPLOAD_TOKEN) return new Response("Forbidden", { status: 403 });
-      const key = decodeURIComponent(u0.pathname.slice(9));
-      if (!/^(dz|clips)\//.test(key) || key.includes("..")) return new Response("Bad key", { status: 400 });
-      const type = key.endsWith(".mp4") ? "video/mp4" : key.endsWith(".webp") ? "image/webp" : "application/octet-stream";
-      await env.MEDIA.put(key, req.body, { httpMetadata: { contentType: type } });
-      return new Response("ok");
-    }
-    // Media requests proxied by the Vercel site carry a shared token instead of the password.
-    const viaVercel = env.MEDIA_TOKEN && req.headers.get("X-Media-Token") === env.MEDIA_TOKEN &&
-      (u0.pathname.startsWith("/dz/") || u0.pathname.startsWith("/clips/"));
-    if (!viaVercel && !authorised(req, env))
+    if (env.ACCESS_TEAM && env.ACCESS_AUD) {
+      // Personal e-mail login through Cloudflare Access; the shared password is no longer used.
+      if (!(await accessOK(req, env))) return new Response("Login required", { status: 403, headers: { "Cache-Control": "no-store" } });
+    } else if (!authorised(req, env))
       return new Response("Login required", { status: 401, headers: { "WWW-Authenticate": REALM, "Cache-Control": "no-store" } });
     const url = new URL(req.url), p = decodeURIComponent(url.pathname);
     if (p.startsWith("/dz/") || p.startsWith("/clips/")) {

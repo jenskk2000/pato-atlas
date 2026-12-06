@@ -922,14 +922,13 @@ const hasDZ = s => !!DZI[s.id];
 const LECT = window.LECT || {};
 const fmtT = x => Math.floor(x/60)+":"+String(x%60).padStart(2,"0");
 const lectBtn = (s,from) => { const c=LECT[s.id]; if(!c) return "";
-  const inPage = c.c && hasDZ(s); if(!inPage) return "";
+  const inPage = c.c && hasDZ(s); if(!inPage && !c.id) return "";
   const href = inPage ? dzUrl(s,true,from)+"-clip" : `https://uio.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=${c.id}&start=${c.t}`;
   const tip = inPage ? (L==="da"?"Klippet afspilles oven på det zoombare snit":"The clip plays on top of the zoomable slide") : t().lectTip;
   return `<a class="btn lect" href="${href}" ${inPage?'target="_top" data-nav':'target="_blank" rel="noopener"'} title="${tip} (${c.n} ${fmtT(c.t)}–${fmtT(c.e)})">${t().lect} · ${Math.max(1,Math.round((c.e-c.t)/60))} min${inPage?"":" ↗"}</a>`; };
 const UIODIR = {cervix:"cervix",corpus:"corpus",ovarie:"ovarier",placenta:"placenta",testis:"testis",paed:"pediatri"};
 const uioUrl = s => `https://studmed.uio.no/elaring/fag/patologi/kurs_m6/${UIODIR[s.org]}/${s.main?"":"var/"}${s.id}.html`;
-const onlineHTML = s => ""; // private site: no links out to UiO/Panopto
-const onlineHTMLOld = s => { const c=LECT[s.id];
+const onlineHTML = s => { const c=LECT[s.id];
   return `<div class="online"><span>${t().onT}</span>
     <a href="${uioUrl(s)}" target="_blank" rel="noopener">${t().onCase} ↗</a>
     <a href="${MIC+s.mic}" target="_blank" rel="noopener">${t().mic} ↗</a>
