@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Zoom – Pathology atlas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+html,body{margin:0;height:100%;font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff}
+.bar{position:fixed;top:0;left:0;right:0;height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));background:#15171a;color:#fff;z-index:10;box-sizing:border-box}
+.bar b{font-weight:600;font-size:15px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar button{background:#26292e;color:#fff;border:1px solid #3a3e45;border-radius:6px;padding:6px 11px;font:inherit;font-size:14px;cursor:pointer}
+.bar button:hover{background:#33373d}
+#v{position:fixed;top:48px;left:0;right:0;bottom:0;background:#fff}
+.info{position:fixed;left:10px;bottom:10px;background:rgba(21,23,26,.82);color:#fff;font-size:12px;padding:5px 9px;border-radius:4px;z-index:5;pointer-events:none}
+@media (max-width:560px){.bar button{padding:6px 8px;font-size:13px}.hide-s{display:none}}
+.bar a.back{color:#fff;text-decoration:none;background:#26292e;border:1px solid #3a3e45;border-radius:6px;padding:6px 11px;font-size:14px;white-space:nowrap}.bar a.back:hover{background:#33373d}
+.clip{position:fixed;left:10px;bottom:38px;width:min(46vw,620px);z-index:20;background:#15171a;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.35);overflow:hidden}
+.clip[hidden]{display:none}.clip video{display:block;width:100%;background:#000;max-height:60vh}
+.cliph{display:flex;gap:6px;align-items:center;color:#fff;font-size:12px;padding:5px 6px;flex-wrap:wrap}
+.cliph b{font-weight:600;margin-right:auto}.cliph button{background:#26292e;color:#fff;border:1px solid #3a3e45;border-radius:4px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
+.clip.big{width:min(96vw,1200px)}
+@media (max-width:560px){.clip{width:calc(100vw - 20px)}.clip.big{width:calc(100vw - 20px)}}
+</style>
+</head>
+<body>
+<div class="bar"><a id="back" class="back" href="./">← Atlas</a><b id="t"></b>
+  <button id="clipbtn" hidden></button><button id="name"></button>
+  <button data-a="in" aria-label="Zoom in">+</button><button data-a="out" aria-label="Zoom out">−</button>
+  <button data-a="home" id="home"></button><button data-a="full" id="full" class="hide-s"></button>
+</div>
+<div id="v"><div id="osd" style="width:100%;height:100%"></div></div>
+<div id="clip" class="clip" hidden><div class="cliph"><b id="clipt"></b><span id="clipn"></span>
+<button id="clipspd"></button><button id="clipskip"></button><button id="clipprev" aria-label="Previous part">‹</button><button id="clipnext" aria-label="Next part">›</button><button id="clipbig" aria-label="Larger">⤢</button><button id="clipx" aria-label="Close">✕</button></div>
+<video id="clipv" controls playsinline preload="metadata"></video></div>
+<div class="info" id="info"></div>
+<script src="data.js"></script>
+<script src="zoommeta.js"></script>
+<script src="osd.min.js"></script>
+<script>
+// Hash from the atlas: <lang>-v2[-navn]-<a|q|p>_<id>[-clip]
+const h = (location.hash||"").slice(1).split("-");
+const ref = h.find(x=>/^[aqp]_/.test(x)) || "";
+const ID = ref.slice(2);
+const SL = (window.S||[]).find(s=>s.id===ID);
+const M = (window.ZOOM||{})[ID];
+const CLIP = (window.CLIPS||{})[ID];
+const T = {unk:"Unknown slide – describe it yourself", show:"Show diagnosis", hide:"Hide diagnosis", home:"Whole slide", full:"Full screen",
+  info:"Drag to move · scroll/pinch to zoom · double-click zooms in", load:"Loading …", fail:"The image could not be loaded"};
+let named = h.includes("navn") || h.includes("name");
+const nm = SL ? (typeof SL.name==="object" ? SL.name.en : SL.name) : ID;
+function title(){ document.getElementById("t").textContent = named ? nm : T.unk;
+  document.getElementById("name").textContent = named ? T.hide : T.show;
+  document.title = (named ? nm : "Zoom") + " – Pathology atlas"; }
+title();
+document.getElementById("name").onclick = ()=>{ named=!named; title(); };
+document.getElementById("home").textContent = T.home;
+document.getElementById("full").textContent = T.full;
+{ const bk=document.getElementById("back");
+  bk.href = "./" + (ref[0]==="q" ? "#quiz-"+ID+(named?"-shown":"") : ref[0]==="a" ? "#"+ID : "");
+  bk.onclick = e=>{ if(ref[0]==="q") bk.href = "./#quiz-"+ID+(named?"-shown":""); };
+  bk.title = "Back to the atlas"; }
+
+(function(){ const P=(CLIP&&CLIP.parts)||[]; if(!P.length) return;
+  const btn=document.getElementById("clipbtn"), pan=document.getElementById("clip"), v=document.getElementById("clipv");
+  const fmt=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+":"+String(x%60).padStart(2,"0")};
+  const total=P.reduce((a,p)=>a+p.d,0); let i=0;
+  btn.hidden=false; btn.textContent = "▶ Lecture";
+  btn.title = `Lecturer's walkthrough (${CLIP.src} ${fmt(CLIP.t0)}, ${Math.round(total/60)} min)`;
+  document.getElementById("clipt").textContent = `Lecture · ${CLIP.src} ${fmt(CLIP.t0)}`;
+  const sk=document.getElementById("clipskip"); sk.textContent = "⏭ Skip to slide"; sk.hidden = !(CLIP.skip>20);
+  function load(k,off,play){ i=k; const go=()=>{ if(off) v.currentTime=off; if(play) v.play().catch(()=>{}); };
+    if(v.dataset.k!==String(k)){ v.dataset.k=k; v.src=P[k].u; v.addEventListener("loadedmetadata",go,{once:true}); } else go();
+    document.getElementById("clipn").textContent = P.length>1 ? "part "+(k+1)+"/"+P.length : ""; }
+  v.addEventListener("ended",()=>{ if(i+1<P.length) load(i+1,0,true); });
+  const RATES=[1,1.25,1.5,1.75,2], spd=document.getElementById("clipspd"); let rate=1;
+  try{ const r=+localStorage.getItem("clipRate"); if(RATES.includes(r)) rate=r; }catch(e){}
+  const setRate=r=>{ rate=r; v.defaultPlaybackRate=r; v.playbackRate=r; spd.textContent=r+"×";
+    spd.title="Playback speed – click to change"; try{ localStorage.setItem("clipRate",r); }catch(e){} };
+  setRate(rate); spd.onclick=()=>setRate(RATES[(RATES.indexOf(rate)+1)%RATES.length]);
+  v.addEventListener("loadedmetadata",()=>{ v.playbackRate=rate; });
+  btn.onclick=()=>{ if(pan.hidden){ pan.hidden=false; if(!v.dataset.k) load(0,0,true); else v.play().catch(()=>{}); } else { pan.hidden=true; v.pause(); } };
+  document.getElementById("clipx").onclick=()=>{ pan.hidden=true; v.pause(); };
+  document.getElementById("clipprev").onclick=()=>{ if(i>0) load(i-1,0,true); else v.currentTime=0; };
+  document.getElementById("clipnext").onclick=()=>{ if(i+1<P.length) load(i+1,0,true); };
+  document.getElementById("clipbig").onclick=()=>pan.classList.toggle("big");
+  sk.onclick=()=>{ let t=CLIP.skip, k=0; while(k<P.length-1 && t>=P[k].d){ t-=P[k].d; k++; } load(k,t,true); };
+  if(h.includes("clip")){ pan.hidden=false; load(0,0,false); }
+})();
+
+const info = document.getElementById("info"); info.textContent = T.load;
+const viewer = OpenSeadragon({
+  element: document.getElementById("osd"), showNavigationControl:false,
+  showNavigator:true, navigatorPosition:"TOP_RIGHT", navigatorBackground:"#fff",
+  maxZoomPixelRatio:2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6,
+  imageLoaderLimit:6, timeout:120000, blendTime:0.15,
+  gestureSettingsMouse:{clickToZoom:false, dblClickToZoom:true}
+});
+window.dzViewer = viewer;
+viewer.addHandler("open", ()=>{ info.textContent = T.info; });
+viewer.addHandler("open-failed", ()=>{ info.textContent = T.fail; });
+if(!M){ info.textContent = T.fail; }
+else {
+  // Levels above M.top are not stored; OpenSeadragon simply stops zooming there.
+  const ts = new OpenSeadragon.DziTileSource(M.W, M.H, M.T, 0, `dz/${ID}/`, "webp");
+  ts.getTileUrl = (L,x,y) => `dz/${ID}/${L}/${x}_${y}.webp`;
+  const ex = ts.tileExists.bind(ts); ts.tileExists = (L,x,y) => L <= M.top && ex(L,x,y);
+  viewer.open(ts);
+}
+document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
+  const a=b.dataset.a;
+  if(a==="in") viewer.viewport.zoomBy(1.6); else if(a==="out") viewer.viewport.zoomBy(1/1.6);
+  else if(a==="home") viewer.viewport.goHome();
+  else if(a==="full"){ try{ const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); p && p.catch(()=>{}); }catch(e){} }
+  viewer.viewport.applyConstraints();
+});
+</script>
+</body>
+</html>

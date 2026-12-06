@@ -1,0 +1,47 @@
+// Markører pr. snit fra underviserens egen liste "m6-ihc-molecular-2026" (B. Davidson, maj 2026).
+// Felter: i = IHC, m = molekylært, s = serum, u = urin, n = bemærkning. Hvert felt {da, en}. "–" = ingen markører.
+(()=>{
+const B=(da,en)=>({da,en});
+window.MK = {
+c1:{i:B("Blok-positiv p16 (+ højt Ki-67)","Block-positive p16 (+ high Ki-67)"), m:B("HPV","HPV"), n:B("= carcinoma in situ","= carcinoma in situ")},
+c2:{n:B("Ingen markører","No markers")},
+c3:{i:B("Som CIN3: blok-positiv p16 (+ Ki-67)","As CIN3: block-positive p16 (+ Ki-67)"), m:B("HPV","HPV"), n:B("Oftest unødvendigt","Usually unnecessary")},
+c4:{i:B("Blok-positiv p16 <i>eller</i> aberrant p53","Block-positive p16 <i>or</i> aberrant p53"), m:B("HPV (rutine) eller TP53-mutation","HPV (routine) or TP53 mutation")},
+c9b:{n:B("Unødvendigt (ikke neoplastisk)","Unnecessary (not neoplastic)")},
+c9a:{i:B("CD10 kan fremhæve endometriestroma","CD10 can highlight endometrial stroma"), n:B("Oftest unødvendigt (ikke neoplastisk)","Usually unnecessary (not neoplastic)")},
+c8a:{i:B("Aktin, desmin, caldesmon","Actin, desmin, caldesmon"), m:B("MED12-mutation (ikke rutine)","MED12 mutation (not routine)"), n:B("Ofte unødvendigt","Often unnecessary")},
+c8b:{i:B("Aktin, desmin, caldesmon, aberrant p53","Actin, desmin, caldesmon, aberrant p53"), m:B("TP53, RB1 og/eller ATRX (ikke rutine)","TP53, RB1 and/or ATRX (not routine)")},
+c5:{n:B("Oftest unødvendigt. Forstadie, ikke malign. (Hyperplasi <b>med</b> atypi = endometrioidt adenokarcinom in situ.)","Usually unnecessary. Precursor, not malignant. (Hyperplasia <b>with</b> atypia = endometrioid adenocarcinoma in situ.)")},
+c6:{i:B("PTEN- og ARID1A-tab, vildtype-p53, høj ER/PR","PTEN and ARID1A loss, wild-type p53, high ER/PR"), m:B("PTEN-mutation (ikke rutine)","PTEN mutation (not routine)"), n:B("p53 og MMR farves rutinemæssigt på alle endometriekarcinomer, POLE-analyse på nogle (OUS)","p53 and MMR IHC are routine on all endometrial carcinomas, POLE analysis on some (OUS)")},
+c7b:{i:B("Aberrant p53, blok-positiv p16, højt Ki-67","Aberrant p53, block-positive p16, high Ki-67"), m:B("TP53-mutation (ikke rutine)","TP53 mutation (not routine)"), n:B("= adenokarcinom in situ","= adenocarcinoma in situ")},
+c7a:{i:B("Aberrant p53, blok-positiv p16, højt Ki-67, PR ofte fokal/negativ","Aberrant p53, block-positive p16, high Ki-67, PR often focal/negative"), m:B("TP53-mutation (ikke rutine)","TP53 mutation (not routine)")},
+c7c:{i:B("ARID1A-tab, Napsin A+, HNF1β+, lav ER/PR","ARID1A loss, napsin A+, HNF1β+, low ER/PR"), m:B("ARID1A-mutation (ikke rutine)","ARID1A mutation (not routine)")},
+c11:{n:B("Ingen markører (ikke neoplastisk)","No markers (not neoplastic)")},
+c10:{n:B("Ingen markører (ikke neoplastisk)","No markers (not neoplastic)")},
+c21:{i:B("Inhibin, Melan-A, EMA negativ (forelæsning: også SF1)","Inhibin, Melan-A, EMA negative (lecture: also SF1)"), s:B("Testosteron","Testosterone"), n:B("Benign","Benign")},
+c20:{i:B("Inhibin, SF1, FOXL2, EMA negativ","Inhibin, SF1, FOXL2, EMA negative"), m:B("FOXL2-mutation","FOXL2 mutation"), s:B("Inhibin","Inhibin"), n:B("Usikker benign/malign","Uncertain benign/malignant")},
+c19a:{n:B("Ingen markører (benign)","No markers (benign)")},
+c19b:{i:B("Oftest ingen. SALL4 og SOX2 kan fremhæve umodne elementer","Usually none. SALL4 and SOX2 can highlight immature elements"), n:B("Malign","Malignant")},
+c19c:{i:B("PLAP, c-KIT, D2-40, stamcellemarkører (OCT3/4, SALL4)","PLAP, c-KIT, D2-40, stem cell markers (OCT3/4, SALL4)"), m:B("Isokromosom 12p","Isochromosome 12p"), s:B("PLAP, evt. hCG","PLAP, sometimes hCG")},
+c12:{n:B("Ingen markører (benign)","No markers (benign)")},
+c13:{n:B("Ingen markører (benign)","No markers (benign)")},
+c15:{i:B("PAX8+, WT1+","PAX8+, WT1+"), s:B("CA-125 og HE4 ofte moderat forhøjede","CA-125 and HE4 often moderately raised"), n:B("Lavgradigt malign","Low-grade malignant")},
+c14:{i:B("CEA","CEA"), s:B("CEA og CA 19-9 kan være moderat forhøjede","CEA and CA 19-9 may be moderately raised"), n:B("Lavgradigt malign","Low-grade malignant")},
+c16:{i:B("PAX8+, WT1+, aberrant p53","PAX8+, WT1+, aberrant p53"), m:B("TP53-mutation, 15 % BRCA1/2, 50 % HRD","TP53 mutation, 15% BRCA1/2, 50% HRD"), s:B("CA-125 og HE4 ofte forhøjede","CA-125 and HE4 often raised")},
+c17:{i:B("CEA. PAX8 kan udelukke metastase, men er oftest fokal/negativ","CEA. PAX8 can rule out metastasis, but is usually focal/negative"), s:B("CEA og CA 19-9 ofte forhøjede","CEA and CA 19-9 often raised")},
+c18:{i:B("Urotelmarkører, fx GATA3","Urothelial markers, e.g. GATA3"), n:B("Oftest unødvendigt (benign)","Usually unnecessary (benign)")},
+c27:{n:B("Ingen markører","No markers")},
+c29:{i:B("PLAP, c-KIT, D2-40, stamcellemarkører (OCT3/4, SALL4)","PLAP, c-KIT, D2-40, stem cell markers (OCT3/4, SALL4)"), m:B("Isokromosom 12p","Isochromosome 12p"), s:B("PLAP, evt. hCG, LDH","PLAP, sometimes hCG, LDH")},
+c28:{i:B("CD30 (embryonalt karcinom), AFP (blommesæktumor), hCG (choriokarcinom)","CD30 (embryonal carcinoma), AFP (yolk sac tumour), hCG (choriocarcinoma)"), s:B("AFP, hCG, LDH","AFP, hCG, LDH")},
+c22:{n:B("Ingen markører","No markers")},
+c23:{i:B("p57 (tabt i komplet mola)","p57 (lost in complete mole)"), m:B("Genetisk typning (STR, short tandem repeats)","Genetic typing (STR, short tandem repeats)")},
+c24:{i:B("hCG, hPL (humant placentalaktogen), PLAP. Cytokeratin og EMA er også positive","hCG, hPL (human placental lactogen), PLAP. Cytokeratin and EMA are positive too"), m:B("STR skelner gestationel fra ikke-gestationel","STR tells gestational from non-gestational"), s:B("hCG","hCG")},
+c26:{i:B("Toxoplasma-specifikt antistof","Toxoplasma-specific antibody"), s:B("Serologi","Serology")},
+c25:{n:B("Ingen markører","No markers")},
+c30:{i:B("Oftest unødvendigt, men udtrykker neurale markører","Usually unnecessary, but expresses neural markers"), u:B("Katekolaminmetabolitter (+ billeddiagnostik)","Catecholamine metabolites (+ imaging)"), m:B("NMYC-amplifikation. Ændringer i kromosomdele (fx 11) = dårligere prognose, hele kromosomer = bedre","NMYC amplification. Segmental changes (e.g. chromosome 11) = worse prognosis, whole-chromosome changes = better")},
+c31:{i:B("Myogenin, MYF4, MyoD1 (mindst 2 af 3). Desmin alene er ikke nok","Myogenin, MYF4, MyoD1 (at least 2 of 3). Desmin alone is not enough"), m:B("DICER1-mutation (embryonal type). PAX3/7-FOXO1-fusion ved alveolær type","DICER1 mutation (embryonal type). PAX3/7-FOXO1 fusion in the alveolar type")},
+c32:{i:B("Oftest unødvendigt","Usually unnecessary"), m:B("WT1- eller CTNNB1-mutation (β-catenin)","WT1 or CTNNB1 mutation (β-catenin)")},
+c33:{n:B("Ingen markører","No markers")},
+c34:{n:B("Ingen markører","No markers")}
+};
+})();

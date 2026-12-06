@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pathology atlas MED5600 v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: én kolonne af brede kort (snit venstre, noter højre), neutral grafit-palet; farve kun til links og betydning (kan / øv igen / forkert). */
+:root{
+  --bg:#f5f6f7; --surface:#ffffff; --sunk:#f0f1f3; --ink:#15171a; --muted:#61666e; --line:#e2e4e7;
+  --strong:#15171a; --on-strong:#ffffff; --link:#2d5a87; --warn:#b03a3a; --ok:#25744c; --again:#ad5a1c;
+  --hema:var(--strong); --eosin:var(--warn);
+  --font-display:"Inter Tight", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111214; --surface:#18191c; --sunk:#1f2124; --ink:#e9eaec; --muted:#9a9fa7; --line:#2b2d31;
+    --strong:#e9eaec; --on-strong:#111214; --link:#8fb4dc; --warn:#ec8585; --ok:#6cc79a; --again:#e7a46e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111214; --surface:#18191c; --sunk:#1f2124; --ink:#e9eaec; --muted:#9a9fa7; --line:#2b2d31;
+  --strong:#e9eaec; --on-strong:#111214; --link:#8fb4dc; --warn:#ec8585; --ok:#6cc79a; --again:#e7a46e; color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg); color:var(--ink); font:15px/1.55 var(--font-body); -webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--font-display); font-weight:600; letter-spacing:-.01em; text-wrap:balance; margin:0}
+a{color:var(--link)}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible{outline:2px solid var(--link); outline-offset:2px}
+
+header.top{padding:20px 16px 8px; max-width:1240px; margin:0 auto; display:grid; gap:6px}
+header.top .row{display:flex; gap:12px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap}
+header.top h1{font-size:28px; letter-spacing:-.02em}
+header.top p{margin:0; color:var(--muted); max-width:72ch}
+.lang{display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--surface)}
+.lang button{border:0; background:none; padding:5px 12px; color:var(--muted); font-weight:600}
+.lang button[aria-pressed="true"]{background:var(--strong); color:var(--on-strong)}
+
+.bar{position:sticky; top:0; z-index:5; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); transition:transform .25s ease}
+.bar.hid{transform:translateY(-105%)}
+.barpull{position:fixed; top:0; left:50%; z-index:6; transform:translate(-50%,-110%); transition:transform .25s ease; border:1px solid var(--line); border-top:0; border-radius:0 0 8px 8px; background:var(--surface); color:var(--ink); padding:4px 14px 5px; font-size:13px; cursor:pointer; box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.barpull.on{transform:translate(-50%,0)}
+.bar-inner{max-width:1240px; margin:0 auto; padding:10px 16px; display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center}
+.tabs{display:flex; gap:4px; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:3px}
+.tabs button{border:0; background:none; padding:6px 12px; border-radius:6px; color:var(--muted); font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--strong); color:var(--on-strong)}
+.chips{display:flex; flex-wrap:wrap; gap:6px}
+.chip{border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:4px 10px; border-radius:999px; font-size:13px}
+.chip[aria-pressed="true"]{border-color:var(--strong); background:var(--strong); color:var(--on-strong)}
+.spacer{flex:1}
+.progress{font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums}
+#search{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:999px; padding:4px 12px; font-size:13px; width:170px}
+
+main{max-width:1240px; margin:0 auto; padding:16px; display:grid; gap:16px}
+
+.template{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px 18px}
+.template h2{font-size:17px; margin-bottom:8px}
+.template ol{margin:0; padding-left:20px; display:grid; gap:2px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); column-gap:24px}
+.template li b{color:var(--ink)}
+.template li{color:var(--muted)}
+
+.toc{background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:12px 16px; display:grid; gap:8px}
+.toc h2{font-size:16px}
+.toc .grp{display:flex; flex-wrap:wrap; gap:6px; align-items:baseline}
+.toc .grp b{font-size:13px; color:var(--muted); min-width:150px}
+.toc a{font-size:13px; text-decoration:none; border:1px solid var(--line); border-radius:6px; padding:2px 8px; color:var(--ink)}
+.toc a.ok{border-color:var(--ok)} .toc a.again{border-color:var(--again)}
+
+.section-title{font-size:13px; font-family:var(--font-body); font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-top:20px; padding-bottom:8px; border-bottom:1px solid var(--line)}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:12px; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); overflow:hidden; scroll-margin-top:80px}
+.card.again{box-shadow:inset 4px 0 0 var(--again)}
+.card.ok{box-shadow:inset 4px 0 0 var(--ok)}
+.gallery{background:#fff; display:flex; flex-direction:column; border-right:1px solid var(--line)}
+.gtabs{display:flex; border-bottom:1px solid var(--line); background:var(--surface)}
+.gtabs button{flex:1; border:0; background:none; padding:8px; font-size:13px; color:var(--muted); border-bottom:2px solid transparent}
+.gtabs button[aria-pressed="true"]{color:var(--ink); border-bottom-color:var(--strong); font-weight:600}
+.stage{position:relative; background:#fff; flex:1 1 auto; min-height:420px}
+.stage img{position:absolute; inset:6px; width:calc(100% - 12px); height:calc(100% - 12px); object-fit:contain; cursor:zoom-in; display:block}
+.deep{grid-column:1/-1; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:12px; align-items:start; padding:12px 16px 16px; border-top:1px solid var(--line)}
+.deep>.lec.soon{grid-column:1/-1}
+.deep>.lec.soon+.mk{grid-column:1/-1}
+.thumbs{display:flex; gap:6px; padding:8px; background:var(--surface); border-top:1px solid var(--line); overflow-x:auto}
+.thumbs figure{margin:0; flex:0 0 auto; display:grid; gap:2px; justify-items:center; cursor:pointer}
+.thumbs img{height:62px; width:84px; object-fit:contain; background:#fff; border:1px solid var(--line); border-radius:4px}
+.thumbs figure.on img{outline:2px solid var(--strong); outline-offset:-1px}
+.thumbs figcaption{font-size:11px; color:var(--muted)}
+.capline{font-size:12px; color:var(--muted); padding:0 10px 8px; background:var(--surface); min-height:24px}
+.body{padding:18px 20px; display:grid; gap:12px; align-content:start}
+.head{display:flex; flex-wrap:wrap; gap:6px 10px; align-items:baseline}
+.head h3{font-size:21px}
+.en{color:var(--muted); font-size:13px}
+.tags{display:flex; gap:6px; flex-wrap:wrap}
+.tag{font-size:12px; padding:1px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted)}
+.tag.p1{border-color:var(--strong); color:var(--ink); font-weight:600}
+.keys{display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0; list-style:none}
+.keys li{background:var(--sunk); color:var(--ink); border-radius:6px; padding:3px 9px; font-weight:500; font-size:14px}
+dl{margin:0; display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:14px}
+dt{color:var(--muted); font-weight:600; white-space:nowrap}
+dd{margin:0}
+.ddx{font-size:14px; padding-top:10px; border-top:1px solid var(--line)}
+.ddx b{color:var(--ink)}
+.lec{border-radius:8px; padding:14px 16px; font-size:14px; display:grid; gap:9px; background:var(--sunk)}
+.lec h4{margin:0; font-size:15px; font-weight:600; font-family:var(--font-display); color:var(--ink); display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline}
+.lec h4 small{font-family:var(--font-body); font-weight:400; font-size:12px; color:var(--muted)}
+.lec .say{margin:0; font-weight:500}
+.lec .say>b:first-child{color:var(--muted); font-weight:500}
+.lec .lab{display:block; font-weight:600; color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.07em; margin-bottom:3px}
+.lec ol,.lec ul{margin:0; padding-left:20px; display:grid; gap:3px}
+.lec .skip{color:var(--muted)}
+.lec .skip ul{list-style:"– "}
+.lec .trap{margin:0; padding-left:10px; border-left:2px solid var(--again)}
+.lec .trap b{color:var(--again)}
+.lec.soon{color:var(--muted); background:none; padding:0}
+.mk{border:1px solid var(--line); border-radius:8px; padding:14px 16px; font-size:14px; display:grid; gap:5px}
+.mk h4{margin:0 0 4px; font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.07em}
+.mk div{display:grid; grid-template-columns:6.5em 1fr; gap:8px}
+.mk div>b{color:var(--muted); font-weight:500}
+.online{font-size:13px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 14px; align-items:baseline}
+.online a{color:var(--link)}
+.qmode{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; justify-self:start}
+.qmode button{border:0; background:var(--surface); color:var(--muted); padding:7px 14px; font-size:14px; cursor:pointer}
+.qmode button[aria-pressed="true"]{background:var(--hema); color:var(--surface); font-weight:600}
+.mqhead{display:flex; align-items:baseline; justify-content:space-between; gap:10px}
+.clock{font-variant-numeric:tabular-nums; font-weight:600; color:var(--muted)}
+.clock.low{color:var(--again)} .clock.over{color:var(--eosin)}
+.mqbar{height:4px; background:var(--line); border-radius:2px; overflow:hidden}
+.mqbar i{display:block; height:100%; background:var(--hema); transition:width .3s}
+.mqq{margin:0; font-size:17px; font-weight:600; display:grid; gap:2px}
+.mqq span{font-size:12px; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.03em}
+.opts{display:grid; gap:6px}
+.opt{display:flex; gap:10px; align-items:flex-start; text-align:left; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px; padding:9px 12px; font-size:15px; cursor:pointer}
+.opt:hover:not([disabled]){border-color:var(--hema)}
+.opt .kbd{margin:2px 0 0}
+.opt.right{border-color:var(--ok); background:color-mix(in srgb, var(--ok) 12%, var(--surface)); font-weight:600}
+.opt.wrong{border-color:var(--eosin); background:color-mix(in srgb, var(--eosin) 12%, var(--surface))}
+.opt.dim{opacity:.55}
+.opt[disabled]{cursor:default}
+.fb{margin:0; font-size:14px; padding:8px 10px; border-radius:6px}
+.fb.ok{background:color-mix(in srgb, var(--ok) 10%, var(--surface))} .fb.ok b{color:var(--ok)}
+.fb.no{background:color-mix(in srgb, var(--eosin) 9%, var(--surface))} .fb.no b{color:var(--eosin)}
+.qnav{display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.qnav .ctr{flex:1; text-align:center; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; min-width:0}
+.qnav .btn[disabled]{opacity:.4; cursor:default}
+.mqdone .peek{color:var(--muted)}
+.mqdone{display:grid; gap:10px} .mqdone h3{font-size:19px} .mqdone .score{margin:0; font-weight:600; color:var(--hema)}
+.miss ul{margin:6px 0 0; padding-left:18px; font-size:13px}
+.exambox{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:16px 18px}
+.exambox h2{font-size:17px; margin-bottom:8px}
+.exambox ul{margin:0; padding-left:20px; display:grid; gap:4px; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); column-gap:24px}
+.exambox li b{color:var(--ink)}
+.exambox li{color:var(--muted)}
+.exambox p{margin:8px 0 0; font-size:12px; color:var(--muted)}
+details{font-size:14px}
+summary{cursor:pointer; color:var(--muted)}
+.actions{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+.btn{border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:6px 12px; border-radius:7px; font-size:13px; font-weight:500; text-decoration:none}
+.btn:hover{border-color:var(--muted)}
+.btn.ok[aria-pressed="true"]{border-color:var(--ok); color:var(--ok); font-weight:600}
+.btn.again[aria-pressed="true"]{border-color:var(--again); color:var(--again); font-weight:600}
+.btn.primary{background:var(--strong); border-color:var(--strong); color:var(--on-strong); font-weight:600}
+.kbd{font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:3px; padding:0 4px; margin-left:4px}
+
+.quiz{background:var(--surface); border:1px solid var(--line); border-radius:10px; overflow:hidden; display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.quiz .stage{flex:none; height:520px}
+.quiz .q{padding:16px; display:grid; gap:12px; align-content:start}
+.quiz .prompt{color:var(--muted); margin:0}
+.check{display:grid; gap:4px; margin:0; padding:0; list-style:none; font-size:14px}
+.check label{display:flex; gap:8px; align-items:flex-start; cursor:pointer}
+.answer{border-top:1px solid var(--line); padding-top:12px; display:grid; gap:10px}
+.stats{font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; margin:0}
+.annot{width:100%; border:1px solid var(--line); border-radius:6px; background:#fff; cursor:zoom-in}
+
+.pair{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:14px; display:grid; gap:10px}
+.pair h3{font-size:18px}
+.pair .pq{color:var(--muted); font-weight:500}
+.pair .cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px}
+.pair figure{margin:0; display:grid; gap:6px}
+.pair figure img{width:100%; height:220px; object-fit:contain; background:#fff; border:1px solid var(--line); border-radius:6px; cursor:zoom-in}
+.pair figcaption{font-size:14px}
+.pair figcaption b{display:block}
+.pair .hide b{filter:blur(6px); user-select:none}
+.pair .phead{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; justify-content:space-between}
+.pair .phead h3{flex:1 1 220px; min-width:0}
+.magbar button{padding:5px 10px; font-size:13px}
+.pair .figact{display:flex; gap:6px; flex-wrap:wrap}
+.btn.sm{padding:4px 10px; font-size:12px}
+.cmpwrap{overflow-x:auto}
+table.cmp{border-collapse:collapse; width:100%; font-size:14px; min-width:420px}
+table.cmp th, table.cmp td{border-top:1px solid var(--line); padding:7px 8px; text-align:left; vertical-align:top}
+table.cmp thead th{border-top:0; font-size:12px; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); font-weight:600}
+table.cmp tbody th{font-weight:600; color:var(--ink); width:22%}
+.cmpd summary{cursor:pointer; font-weight:600; font-size:14px}
+.tbnote{margin:0; font-size:12px; color:var(--muted)}
+.pair.conf .conflist{list-style:none; margin:0; padding:0; display:grid; gap:6px}
+.pair.conf li{display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; font-size:14px; border-top:1px solid var(--line); padding-top:6px}
+.pair.conf li span{min-width:0}
+.drill .pick{display:block; width:100%; padding:0; border:2px solid transparent; border-radius:8px; background:none; cursor:pointer}
+.drill .pick:not([disabled]):hover{border-color:var(--strong)}
+.drill .pick[disabled]{cursor:default}
+.drill figure.okc .pick{border-color:var(--ok)}
+.drill figure.noc .pick{border-color:var(--eosin)}
+.drill .pair figure img, .drill figure img{cursor:inherit}
+.drill .let{display:inline-block; font-weight:700; margin-right:6px; font-variant-numeric:tabular-nums}
+.drill figcaption b{display:inline}
+.drill .mqq .pdq{font-size:17px; font-weight:600; color:var(--ink); text-transform:none; letter-spacing:0}
+.drill .mqq .pdq .kbd{font-style:normal; font-weight:500; vertical-align:middle}
+.drill figcaption .pk{display:block; color:var(--muted)}
+.drill .pddone{display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between}
+.drill .pddone .fb{flex:1 1 240px}
+.drill figure .pick[data-lbsrc]{cursor:zoom-in}
+
+.lb{position:fixed; inset:0; background:rgba(10,10,15,.94); display:none; align-items:center; justify-content:center; z-index:20; padding:16px}
+.lb.open{display:flex}
+.lb img{max-width:100%; max-height:100%; background:#fff}
+.lb button{position:absolute; top:12px; right:12px; background:#fff; color:#111; border:0; border-radius:6px; padding:6px 12px; font-weight:600}
+.empty{color:var(--muted)}
+footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; color:var(--muted)}
+
+@media (max-width:820px){
+  .card,.quiz{grid-template-columns:1fr}
+  .gallery{border-right:0; border-bottom:1px solid var(--line)}
+  .stage{flex:none; min-height:0; height:300px} .quiz .stage{height:340px}
+  .deep{grid-template-columns:1fr; padding:12px}
+  .bar{position:static}
+  .chips{flex-wrap:nowrap; overflow-x:auto; width:100%; padding-bottom:2px}
+  .chip{white-space:nowrap}
+  #search{width:100%}
+}
+@media (prefers-reduced-motion:no-preference){ .card{transition:box-shadow .2s} }
+.dz{position:fixed; inset:0; z-index:60; background:#f4f3ef; display:none; flex-direction:column}
+.dz.open{display:flex}
+.dz .dzbar{display:flex; gap:8px; align-items:center; padding:8px 12px; background:#15171a; color:#fff; flex-wrap:wrap}
+.dz .dzbar b{font-weight:600; margin-right:auto; font-size:15px}
+.dz .dzbar button{background:#334046; color:#fff; border:1px solid #4a5a60; border-radius:6px; padding:6px 11px; font:inherit; font-size:14px; cursor:pointer}
+.dz .dzbar button:hover{background:#43535a}
+.dz #dzv{flex:1; background:#fff; position:relative}
+.dz .dzinfo{position:absolute; left:10px; bottom:10px; background:rgba(31,42,46,.8); color:#fff; font-size:12px; padding:4px 8px; border-radius:4px; z-index:5; pointer-events:none}
+.btn.lect{font-weight:600}
+.btn.zoom{background:var(--strong); color:var(--on-strong); border-color:var(--strong)}
+.btn.zoom.zoomtag{background:rgba(20,22,26,.8); border-color:transparent; color:#fff}
+.zoomtag{position:absolute; top:8px; right:8px}
+.gtabs ~ .zoomtag{top:calc(var(--gtabs-h, 36px) + 8px)}
+.gallery{position:relative}
+
+/* ---- v2: merged cards, marker chips, diagrams, markers view ---- */
+:root{ --lec:#2d5a87; --lec-bg:#eaf1f8; --warn-bg:#fdf0e6; --warn-ink:#9a3412; --pos:#1f6b45; --pos-bg:#e5f3ea; --neg:#4b5058; --neg-bg:#eceef1; --abn:#a3302f; --abn-bg:#fbeaea; --gen:#5b3f8c; --gen-bg:#efeaf7; --ser:#7a5a10; --ser-bg:#f7f0dc; --faint:#8a8f97 }
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --lec:#8fb4dc; --lec-bg:#1b2633; --warn-bg:#2e2018; --warn-ink:#f0a77a; --pos:#7fd1a2; --pos-bg:#16271e; --neg:#b4b9c0; --neg-bg:#24262a; --abn:#f09a98; --abn-bg:#2e1b1b; --gen:#c2adf0; --gen-bg:#241d33; --ser:#e6c46e; --ser-bg:#2b2414; --faint:#757a82 } }
+:root[data-theme="dark"]{ --lec:#8fb4dc; --lec-bg:#1b2633; --warn-bg:#2e2018; --warn-ink:#f0a77a; --pos:#7fd1a2; --pos-bg:#16271e; --neg:#b4b9c0; --neg-bg:#24262a; --abn:#f09a98; --abn-bg:#2e1b1b; --gen:#c2adf0; --gen-bg:#241d33; --ser:#e6c46e; --ser-bg:#2b2414; --faint:#757a82 }
+.meta{font-size:12px; color:var(--faint)}
+.say{margin:0; padding:10px 12px; border-radius:8px; background:var(--lec-bg)} .say b{color:var(--lec)}
+.steps{display:grid; margin:0; padding:0; list-style:none}
+.step{display:grid; grid-template-columns:28px minmax(0,1fr); gap:12px; padding:12px 0; border-top:1px solid var(--line)}
+.step .num{width:26px; height:26px; border-radius:50%; background:var(--sunk); color:var(--muted); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600}
+.stepq{margin:0 0 4px; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); font-weight:600}
+.step .items{margin:0; padding:0; list-style:none; display:grid; gap:6px}
+.step .items li{position:relative; padding-left:14px}
+.step .items li::before{content:""; position:absolute; left:2px; top:.62em; width:5px; height:5px; border-radius:50%; background:var(--line)}
+.step .items li.l::before{background:var(--lec); width:7px; height:7px; left:1px; top:.55em}
+.step .skip{margin:6px 0 0; font-size:13px; color:var(--faint)}
+.step .trap{margin:2px 0 6px; padding:9px 12px; border-radius:8px; background:var(--warn-bg); color:var(--warn-ink); font-size:14px}
+.step .trap b,.step .trap a{color:inherit}
+.step .pairs{margin:6px 0 0; font-size:13px; color:var(--muted)}
+.step a[data-s],.step a[data-pair]{cursor:pointer}
+.mkchips{display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 6px}
+.mkc{border:0; border-radius:6px; padding:3px 9px; font-size:13px; font-weight:500; display:inline-flex; gap:5px; align-items:center; text-decoration:none; cursor:pointer; font-family:inherit}
+.mkc small{font-weight:400; opacity:.85}
+.p-plus{background:var(--pos-bg); color:var(--pos)} .p-minus{background:var(--neg-bg); color:var(--neg)} .p-abn{background:var(--abn-bg); color:var(--abn)} .p-gen{background:var(--gen-bg); color:var(--gen)} .p-ser{background:var(--ser-bg); color:var(--ser)}
+.legend{display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:13px; color:var(--muted); margin:0 0 4px}
+.legend > span{display:inline-flex; gap:6px; align-items:center}
+.legend .mkc{cursor:default}
+.legend .dot{width:8px; height:8px; border-radius:50%; background:var(--lec); display:inline-block}
+.legend .btn{margin-left:auto}
+.diag{margin:8px 0 4px; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--bg); overflow-x:auto}
+.diag svg{display:block; width:100%; max-width:600px; height:auto}
+.diag .cap{font-size:12px; color:var(--muted); margin:6px 2px 0}
+.diag.cols{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+.diag h5{margin:0 0 4px; font-size:13px} .diag ul{margin:0; padding-left:18px; font-size:13.5px}
+.diag .good h5{color:var(--pos)} .diag .bad h5{color:var(--abn)}
+.dtab{border-collapse:collapse; font-size:13.5px; width:100%} .dtab th,.dtab td{text-align:left; padding:5px 8px; border-bottom:1px solid var(--line)}
+.dtab td.hot,.dtab th.hot{background:var(--abn-bg)}
+.card.flash{box-shadow:0 0 0 3px var(--lec)}
+.testing .step .reveal{display:none} .testing .step.open .reveal{display:block}
+.testing .step:not(.open) .stepq{color:var(--ink); font-size:14px; text-transform:none; letter-spacing:0; cursor:pointer}
+.testing .step:not(.open) .stepq::after{content:"  Show answer"; color:var(--link); font-weight:500}
+.testing .card .say,.testing .card .keys{filter:blur(6px); cursor:pointer} .testing .card .shown .say,.testing .card .shown .keys{filter:none}
+.mx{display:grid; gap:18px} .mxs{display:grid; gap:10px} .mx .lead{color:var(--muted); margin:0; max-width:75ch}
+.three{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+.three a{display:block; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; color:var(--ink); text-decoration:none; cursor:pointer}
+.three b{display:block; font-family:var(--font-display); font-size:16px} .three span{font-size:13.5px; color:var(--muted)}
+.contr{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px}
+.contr div{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px} .contr b{display:block; margin-bottom:2px}
+.grp{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px 18px; display:grid; gap:12px; scroll-margin-top:70px}
+.grp > p{margin:0; color:var(--muted); max-width:75ch}
+.sub h4{font-size:14px; color:var(--muted); margin:6px 0 4px}
+.mrow{display:grid; grid-template-columns:160px minmax(0,1fr); gap:6px 14px; padding:9px 0; border-top:1px solid var(--line); scroll-margin-top:80px}
+.mrow.hl{background:var(--lec-bg); border-radius:8px; padding-inline:8px}
+.mrow .k{font-weight:600} .mrow .h{font-size:14px; color:var(--muted); margin:0 0 4px}
+.mslides{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.msearch{display:flex; gap:10px; align-items:center} .msearch input{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px; padding:7px 12px; width:280px; max-width:100%}
+.mx .note,.mslides .note{font-size:13px; color:var(--faint); margin:0}
+@media (max-width:860px){ .three{grid-template-columns:1fr} .mrow{grid-template-columns:1fr} .diag.cols{grid-template-columns:1fr} .legend .btn{margin-left:0} }
+
+/* v2 layout: smaller image, key info beside it, the six steps full width below */
+.card{grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr)}
+.card .stage{min-height:0; height:360px; flex:none}
+.card .body .mkchips{margin:0}
+.card .detail{grid-column:1/-1; border-top:1px solid var(--line); padding:4px 20px 14px}
+.card .detail .steps{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:repeat(3,auto); grid-auto-flow:column; column-gap:28px; align-items:start}
+.card .detail .step:nth-child(1),.card .detail .step:nth-child(4){border-top:0}
+@media (max-width:980px){ .card .detail .steps{grid-template-columns:1fr; grid-template-rows:none; grid-auto-flow:row} .card .detail .step:nth-child(4){border-top:1px solid var(--line)} }
+@media (max-width:820px){ .card .stage{height:280px} .card .detail{padding:4px 12px 12px} }
+
+/* glossary terms and their explanation card */
+.gl{text-decoration:underline dotted; text-decoration-color:var(--muted); text-underline-offset:3px; cursor:help; border-radius:3px}
+.gl:hover,.gl:focus-visible{background:var(--lec-bg); text-decoration-color:var(--lec); outline:none}
+#glpop{position:absolute; z-index:60; max-width:min(360px, calc(100vw - 16px)); background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:10px 12px; box-shadow:0 8px 24px rgba(0,0,0,.18); font-size:13.5px; line-height:1.45}
+#glpop b{display:block; font-size:14.5px; margin-bottom:2px}
+#glpop p{margin:4px 0 0}
+#glpop .glw{color:var(--muted)} #glpop .glw.gll{color:var(--ink)}
+#glpop .gllab{color:var(--lec); font-weight:600}
+#glpop .in{font-size:12.5px; color:var(--muted)} #glpop a{color:var(--link); cursor:pointer}
+
+/* markers quiz */
+.mxtop{display:flex; gap:10px; align-items:center}
+.mxfilt{display:flex; gap:6px; flex-wrap:wrap}
+.mxq{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px 18px; display:grid; gap:12px; max-width:820px}
+.mxq .mqhead{display:flex; justify-content:space-between; gap:10px}
+.mxq .mqq{margin:0; font-size:17px; line-height:1.45}
+.mxq .opts{display:grid; gap:8px}
+.mxq .mqq .mxdesc{display:block; margin-top:8px; font-size:15px; color:var(--muted); font-style:italic; text-transform:none; letter-spacing:0; font-weight:400}
+.v-progress #chips,.v-progress #search,.v-progress #p1only{display:none}
+.mxexp{display:grid; gap:8px; padding:10px 12px; border-radius:8px; background:var(--sunk)} .mxexp p{margin:0; font-size:14px}
+.mxexp a[data-mk],.mxsum a[data-mk],.mxexp a[data-s]{cursor:pointer}
+.mxsum h2{font-size:22px} .mxsum h4{margin:4px 0 0; font-size:14px; color:var(--muted)}
+.mxmiss{margin:0; padding-left:18px; display:grid; gap:4px; font-size:14px}
+.mxq .actions{display:flex; gap:8px; flex-wrap:wrap}
+/* my progress */
+.dash{display:grid; gap:16px}
+.dash .lead{margin:0; color:var(--muted)}
+.tiles{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px}
+.tile{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:grid; gap:2px; align-content:start}
+.tile .lab{font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); font-weight:600}
+.tile b{font-family:var(--font-display); font-size:30px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.15}
+.tile b small{font-size:16px; color:var(--muted); font-weight:500}
+.tile .sm{font-size:13px; color:var(--muted)}
+.tbar{display:block; height:4px; border-radius:2px; background:var(--line); overflow:hidden; margin-top:6px} .tbar i{display:block; height:100%; background:var(--ok)}
+.dpanel{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:grid; gap:10px; align-content:start}
+.dpanel h3{font-size:16px}
+.dpanel .note,.dfoot .note{font-size:13px; color:var(--muted); margin:0}
+.cont{grid-template-columns:minmax(0,1fr) auto; align-items:center}
+.dash .actions{display:flex; gap:8px; flex-wrap:wrap}
+.dash a[data-s],.dash a[data-mk]{cursor:pointer}
+.dcols{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px}
+.dlist{list-style:none; margin:0; padding:0; display:grid}
+.dlist li{display:flex; gap:10px; align-items:center; padding:7px 0; border-top:1px solid var(--line); font-size:14px}
+.dlist li:first-child{border-top:0} .dlist li .note{margin-left:auto} .dlist li .btn{flex:none}
+.dhead{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:baseline}
+.dleg{font-size:12.5px; color:var(--muted); display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap}
+.dleg i{display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--sunk); border:1px solid var(--line); margin-left:6px}
+.dleg i.ok{background:color-mix(in srgb, var(--ok) 22%, var(--surface)); border-color:var(--ok)} .dleg i.again{background:color-mix(in srgb, var(--again) 22%, var(--surface)); border-color:var(--again)}
+.orgrow{display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px; padding:6px 0; border-top:1px solid var(--line)}
+.orgrow .on{font-size:13px; font-weight:600; color:var(--muted); padding-top:4px}
+.pchips{display:flex; flex-wrap:wrap; gap:6px}
+.pchip{display:inline-flex; gap:6px; align-items:baseline; border:1px solid var(--line); background:var(--sunk); color:var(--ink); border-radius:6px; padding:3px 9px; font-size:13px; text-decoration:none}
+.pchip small{font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums}
+.pchip.ok{background:color-mix(in srgb, var(--ok) 14%, var(--surface)); border-color:color-mix(in srgb, var(--ok) 55%, var(--line))}
+.pchip.again{background:color-mix(in srgb, var(--again) 14%, var(--surface)); border-color:color-mix(in srgb, var(--again) 55%, var(--line))}
+.dfoot{display:flex; gap:12px; align-items:center; justify-content:space-between; flex-wrap:wrap}
+.rconf{display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:14px}
+@media (max-width:860px){ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} .dcols{grid-template-columns:1fr} .cont{grid-template-columns:1fr} .orgrow{grid-template-columns:1fr; gap:4px} }
+
+/* collapsible boxes at the top of the atlas */
+.folds{display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start}
+.fold{flex:1 1 260px; min-width:0; padding:0 !important}
+.fold[open]{flex-basis:100%}
+.fold > summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:12px 16px; min-height:58px}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary h2{font-size:15px !important; margin:0 !important; flex:1}
+.fold > summary::after{content:"+"; color:var(--muted); font-size:18px; line-height:1}
+.fold[open] > summary::after{content:"−"}
+.fold > summary:hover h2{color:var(--link)}
+.fold > :not(summary){margin:0 16px 14px !important}
+.fold .tocin{display:grid; gap:8px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <h1 id="title"></h1>
+  </div>
+  <p id="intro"></p>
+</header>
+
+<button class="barpull" id="barpull" aria-controls="bar"></button>
+<div class="bar" id="bar">
+  <div class="bar-inner">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-atlas" data-view="atlas"></button>
+      <button role="tab" id="tab-quiz" data-view="quiz"></button>
+      <button role="tab" id="tab-pairs" data-view="pairs"></button>
+      <button role="tab" id="tab-markers" data-view="markers"></button>
+      <button role="tab" id="tab-progress" data-view="progress"></button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <button class="chip" id="p1only" aria-pressed="false"></button>
+    <input id="search" type="search" autocomplete="off">
+    <span class="spacer"></span>
+    <span class="progress" id="progress"></span>
+  </div>
+</div>
+
+<main id="main"></main>
+
+<div class="dz" id="dz" role="dialog" aria-modal="true"><div class="dzbar"><b id="dzt"></b><button data-dz="in">+</button><button data-dz="out">−</button><button data-dz="home" id="dzhome"></button><button data-dz="full" id="dzfull"></button><button data-dz="close" id="dzclose"></button></div><div id="dzv"><div class="dzinfo" id="dzinfo"></div></div></div>
+<div class="lb" id="lb" role="dialog" aria-modal="true"><button id="lbclose"></button><img id="lbimg" alt=""></div>
+<footer id="foot"></footer>
+
+<script src="data.js"></script>
+<script src="lec.js"></script>
+<script src="mk.js"></script>
+<script src="qb.js"></script>
+<script src="mx.js"></script>
+<script src="cards.js"></script>
+<script src="gloss.js"></script>
+<script src="x2.js"></script>
+<script src="mxq.js"></script>
+<script src="dash.js"></script>
+<script>
+const T = {
+ da:{title:"Patologi-atlas til OSCE, modul 6",
+  intro:"Alle 40 snit fra UiO's patologikursus for modul 6. Hvert snit vises med de originale billeder fra kursets virtuelle mikroskop (oversigt, lav og høj forstørrelse) og med annoterede billeder fra kompendiet. Til hvert snit står det, du skal se efter: præparattype, hvordan du genkender organet, fund ved lav og høj forstørrelse, de tre kernefund du skal sige højt og den nærmeste differentialdiagnose.",
+  atlas:"Atlas", quiz:"Blindtest", pairs:"Forvekslingspar", all:"Alle", p1:"Kun prioritet 1", search:"Søg snit …",
+  prog:(o,a,n)=>`${o} af ${n} kan · ${a} øv igen`,
+  tplTitle:"Sådan beskriver du et snit (sig det højt i denne rækkefølge)",
+  tpl:["<b>Præparat:</b> biopsi, konisering, udskrab eller resektat?","<b>Organ:</b> hvilke normale strukturer ser jeg?","<b>Lav forstørrelse:</b> arkitektur, afgrænsning, cyster, papiller.","<b>Høj forstørrelse:</b> atypi, K/C-ratio, mitoser, nekrose, særlige fund.","<b>Invasion og rand:</b> basalmembran, stroma, fri rand?","<b>Diagnose:</b> nærmeste differentialdiagnose og én klinisk pointe."],
+  toc:"Indhold", orig:"Kursets snit", annot:"Annoteret (kompendium)", ov:"Oversigt", mid:"Lav forst.", hi:"Høj forst.",
+  origCap:{ov:"Originalt snit, oversigt",mid:"Originalt snit, lav forstørrelse",hi:"Originalt snit, høj forstørrelse"},
+  p1t:"Prioritet 1", p2t:"Prioritet 2", mainT:"Kursets hovedsnit", trainT:"Træningscase",
+  mkT:"Markører (underviserens liste 2026)", mkL:{i:"IHC",m:"Molekylært",s:"Serum",u:"Urin",n:"Bemærk"}, lecT:"Underviserens fokus", lecSay:"Svar", lecRoute:"Sådan går han snittet igennem", lecExam:"Det skal du kunne", lecSkip:"Spild ikke tid på", lecTrap:"Fælde:", lecSoon:"Underviserens fokus tilføjes, når Micro4 (placenta og pædiatri) er lagt op.",
+  dPrep:"Præparat", dOrgan:"Organ", dLow:"Lav forst.", dHigh:"Høj forst.", dKlin:"Klinik",
+  caseSum:"UiO-casen", okB:"Kan den", againB:"Øv igen", mic:"Åbn i virtuelt mikroskop", onT:"Online (virker uden de andre artefakter):", onCase:"UiO-casen", onLogin:"UiO-login", lect:"▶ Underviserens gennemgang", lectTip:"Optagelse i Panopto (kræver UiO-login)", zoom:"Zoom i fuld opløsning", zoomQ:"Zoom i snittet", zHome:"Hele snittet", zFull:"Fuld skærm", zClose:"Luk (Esc)", zInfo:"Træk for at flytte · scroll/knib for at zoome · dobbeltklik zoomer ind", zLoad:"Indlæser viewer …", zUnknown:"Ukendt snit",
+  qTitle:"Hvilket snit er det?", qPrompt:"Start med oversigten. Beskriv højt, før du åbner svaret, og zoom derefter ind. Billederne er de originale snit uden tekst.",
+  qHint:"Vis den kliniske case (kan afsløre svaret)", reveal:"Vis svar", skip:"Spring over", back:"Forrige", ctr:(i,n)=>`Snit ${i} af ${n} i runden`, peek:"Vis svar", peeked:"Svaret er vist og tæller ikke med.", knew:"Jeg kunne den", rep:"Øv igen", next:"Næste",
+  qStats:(o,a)=>`Denne runde: ${o} rigtige · ${a} til gentagelse. Snit markeret "Øv igen" kommer oftere.`,
+  keysHelp:"Tastatur: mellemrum = vis svar, 1 = kunne den, 2 = øv igen, ← = forrige, → = spring over",
+  checkT:"Tjekliste", checks:["Præparat","Organ","Lav forstørrelse","Høj forstørrelse","Invasion/rand","Diagnose + differentialdiagnose"],
+  annotCmp:"Sammenlign med det annoterede billede", none:"Ingen snit matcher filteret.",
+  hideNames:"Skjul navne (test dig selv)", showNames:"Vis navne",
+  close:"Luk",
+  foot:"Originale billeder: skærmbilleder fra UiO's virtuelle mikroskop (Pathology course for module 6). Annoterede billeder: \"Pathology – Module 6 Study Notes\" (M. I. Mustapha). Din status (Kan den / Øv igen) gemmes kun i denne browser. Billederne er undervisningsmateriale, så del ikke siden bredt."},
+ en:{title:"Pathology atlas for the OSCE, module 6", markers:"Markers & genetics", progress:"My progress",
+  intro:"All 40 slides from UiO's module 6 pathology course. Each slide is shown with the original images from the course's virtual microscope (overview, low and high power) and with annotated images from the study notes. For each slide you get what to look for: specimen type, how to recognise the organ, low- and high-power findings, the three key findings to say out loud, and the closest differential diagnosis.",
+  atlas:"Atlas", quiz:"Blind test", pairs:"Look-alikes", all:"All", p1:"Priority 1 only", search:"Search slides …",
+  prog:(o,a,n)=>`${o} of ${n} known · ${a} to review`,
+  tplTitle:"How to describe a slide (say it out loud in this order)",
+  tpl:["<b>Specimen:</b> biopsy, cone, curettings or resection?","<b>Organ:</b> which normal structures can I see?","<b>Low power:</b> architecture, circumscription, cysts, papillae.","<b>High power:</b> atypia, N/C ratio, mitoses, necrosis, special features.","<b>Invasion and margins:</b> basement membrane, stroma, free margin?","<b>Diagnosis:</b> closest differential and one clinical point."],
+  toc:"Contents", orig:"Course slide", annot:"Annotated (study notes)", ov:"Overview", mid:"Low power", hi:"High power",
+  origCap:{ov:"Original slide, overview",mid:"Original slide, low power",hi:"Original slide, high power"},
+  p1t:"Priority 1", p2t:"Priority 2", mainT:"Core course slide", trainT:"Training case",
+  mkT:"Markers (lecturer's list 2026)", mkL:{i:"IHC",m:"Molecular",s:"Serum",u:"Urine",n:"Note"}, lecT:"Lecturer's focus", lecSay:"Answer", lecRoute:"How he works through the slide", lecExam:"What you need to know", lecSkip:"Don't waste time on", lecTrap:"Trap:", lecSoon:"The lecturer's focus will be added once Micro4 (placenta and paediatrics) is posted.",
+  dPrep:"Specimen", dOrgan:"Organ", dLow:"Low power", dHigh:"High power", dKlin:"Clinical",
+  caseSum:"UiO case", okB:"Know it", againB:"Review", mic:"Open in virtual microscope", onT:"Online (works without the other artifacts):", onCase:"UiO case page", onLogin:"UiO login", lect:"▶ Lecturer walkthrough", lectTip:"Panopto recording (UiO login required)", zoom:"Zoom at full resolution", zoomQ:"Zoom into the slide", zHome:"Whole slide", zFull:"Full screen", zClose:"Close (Esc)", zInfo:"Drag to move · scroll/pinch to zoom · double-click zooms in", zLoad:"Loading viewer …", zUnknown:"Unknown slide",
+  qTitle:"Which slide is this?", qPrompt:"Start with the overview. Describe it out loud before revealing the answer, then zoom in. These are the original slides without any labels.",
+  qHint:"Show the clinical case (may give it away)", reveal:"Show answer", skip:"Skip", back:"Previous", ctr:(i,n)=>`Slide ${i} of ${n} this round`, peek:"Show answer", peeked:"Answer shown; not counted.", knew:"I knew it", rep:"Review again", next:"Next",
+  qStats:(o,a)=>`This round: ${o} correct · ${a} to review. Slides marked "Review" come up more often.`,
+  keysHelp:"Keyboard: space = show answer, 1 = knew it, 2 = review, ← = previous, → = skip",
+  checkT:"Checklist", checks:["Specimen","Organ","Low power","High power","Invasion/margins","Diagnosis + differential"],
+  annotCmp:"Compare with the annotated image", none:"No slides match the filter.",
+  hideNames:"Hide names (test yourself)", showNames:"Show names",
+  close:"Close",
+  foot:"Original images: screenshots from UiO's virtual microscope (Pathology course for module 6). Annotated images: \"Pathology – Module 6 Study Notes\" (M. I. Mustapha). Your progress (OSCE scores, markers quiz) is stored only in this browser. The images are teaching material, so please don't share this page widely."}
+};
+const byId = Object.fromEntries(S.map(s=>[s.id,s]));
+const origKinds = s => s.id==="c9a" ? ["ov","hi"] : ["ov","mid","hi"];
+const origImgs = s => origKinds(s).map(k=>({src:`orig/${s.id}-${k}.jpg`, k}));
+const annImgs = s => Array.from({length:s.n},(_,i)=>`img/${s.id}-${i+1}.jpg`);
+
+function store(k,v){ try{ if(v===undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); }catch(e){ return null; } }
+let L = "en"; // English only
+let status = store("pato-status") || {};
+let view = "atlas", org = "alle", p1only = false, q = "", hideNames = false;
+const t = () => T[L];
+const tx = f => (f && typeof f==="object" && !Array.isArray(f)) ? f[L] : f;
+const main = document.getElementById("main");
+
+function saveStatus(){ store("pato-status", status); updateProgress(); }
+function filtered(){
+  const qq = q.trim().toLowerCase();
+  return S.filter(s => (org==="alle"||s.org===org) && (!p1only || s.p===1) &&
+    (!qq || (s.name.da+" "+s.name.en+" "+s.uio).toLowerCase().includes(qq)));
+}
+function updateProgress(){
+  const ok = S.filter(s=>status[s.id]==="ok").length, ag = S.filter(s=>status[s.id]==="again").length;
+  document.getElementById("progress").textContent = t().prog(ok,ag,S.length);
+}
+function chrome(){
+  document.documentElement.lang = L;
+  document.getElementById("title").textContent = t().title;
+  document.getElementById("intro").textContent = t().intro;
+  document.getElementById("foot").textContent = t().foot;
+  document.getElementById("lbclose").textContent = t().close;
+  ["atlas","quiz","pairs","markers","progress"].forEach(v=>{ const b=document.getElementById("tab-"+v); b.textContent=t()[v]; b.setAttribute("aria-selected", view===v); });
+  document.getElementById("p1only").textContent = t().p1;
+  document.getElementById("search").placeholder = t().search;
+  const c = document.getElementById("chips");
+  const opts = [["alle", t().all], ...Object.entries(ORG).map(([k,v])=>[k,v[L]])];
+  c.innerHTML = opts.map(([k,v])=>`<button class="chip" data-org="${k}" aria-pressed="${k===org}">${v}</button>`).join("");
+  c.querySelectorAll("button").forEach(b=>b.onclick=()=>{ org=b.dataset.org; chrome(); render(); });
+  updateProgress();
+}
+
+// ----- Galleri -----
+function galleryHTML(s, mode){
+  const isOrig = mode!=="annot";
+  const items = isOrig ? origImgs(s).map(o=>({src:o.src, lab:t()[o.k], cap:t().origCap[o.k]}))
+                       : annImgs(s).map((src,i)=>({src, lab:"#"+(i+1), cap:(tx(s.cap)||[])[i]||""}));
+  return `<div class="gtabs"><button data-g="orig" aria-pressed="${isOrig}">${t().orig}</button><button data-g="annot" aria-pressed="${!isOrig}">${t().annot}</button></div>
+   <div class="stage"><img src="${items[0].src}" alt="${tx(s.name)}: ${items[0].cap}" loading="lazy" decoding="async" data-lb></div>
+   ${hasDZ(s)?`<a class="btn zoom zoomtag" href="${dzUrl(s,true)}" target="_top" data-nav>${t().zoom}</a>`:""}
+   <div class="thumbs">${items.map((it,i)=>`<figure class="${i===0?"on":""}" data-src="${it.src}" data-cap="${it.cap}"><img src="${it.src.replace(/^orig\//,"orig/t/")}" alt="${it.cap}" decoding="async"><figcaption>${it.lab}</figcaption></figure>`).join("")}</div>
+   <div class="capline">${items[0].cap}</div>`;
+}
+function wireGallery(el, s){
+  el.querySelectorAll(".gtabs button").forEach(b=>b.onclick=()=>{ el.innerHTML = galleryHTML(s, b.dataset.g); wireGallery(el, s); });
+  el.querySelectorAll(".thumbs figure").forEach(f=>f.onclick=()=>{
+    const img = el.querySelector(".stage img"); img.src=f.dataset.src; img.alt=f.dataset.cap;
+    el.querySelectorAll(".thumbs figure").forEach(x=>x.classList.remove("on")); f.classList.add("on");
+    el.querySelector(".capline").textContent = f.dataset.cap;
+  });
+}
+
+function lecHTML(s, route=true){
+  const e = window.LEC && LEC[s.id];
+  if(!e) return `<div class="lec soon">${t().lecSoon}</div>`;
+  const d = e[L], li = a => a.map(x=>`<li>${x}</li>`).join("");
+  return `<section class="lec"><h4>${t().lecT}<small>${e.ts}</small></h4>
+    <p class="say"><b>${t().lecSay}:</b> ${d.say}</p>
+    ${route&&d.route?`<div><span class="lab">${t().lecRoute}</span><ol>${li(d.route)}</ol></div>`:""}
+    ${d.exam?`<div><span class="lab">${t().lecExam}</span><ul>${li(d.exam)}</ul></div>`:""}
+    ${d.skip?`<div class="skip"><span class="lab">${t().lecSkip}</span><ul>${li(d.skip)}</ul></div>`:""}
+    ${d.trap?`<p class="trap"><b>${t().lecTrap}</b> ${d.trap}</p>`:""}
+  </section>`;
+}
+function mkHTML(s){
+  const k = window.MK && MK[s.id]; if(!k) return "";
+  const rows = ["i","m","s","u","n"].filter(f=>k[f]).map(f=>`<div><b>${t().mkL[f]}</b><span>${k[f][L]}</span></div>`).join("");
+  return `<section class="mk"><h4>${t().mkT}</h4>${rows}</section>`;
+}
+function examBox(){
+  if(!window.EXAM) return "";
+  const x = EXAM[L];
+  return `<details class="exambox fold" data-fold="exam" ${foldOpen("exam")}><summary><h2>${x.t}</h2></summary><ul>${x.li.map(v=>`<li>${v}</li>`).join("")}</ul><p>${x.src}</p></details>`;
+}
+function statusButtons(s){
+  return `<button class="btn ok" data-st="ok" data-id="${s.id}" aria-pressed="${status[s.id]==="ok"}">${t().okB}</button>
+          <button class="btn again" data-st="again" data-id="${s.id}" aria-pressed="${status[s.id]==="again"}">${t().againB}</button>`;
+}
+function cardHTML(s){
+  return `<article class="card ${status[s.id]||""}" id="${s.id}">
+   <div class="gallery" data-gal="${s.id}">${galleryHTML(s,"orig")}</div>
+   <div class="body">
+     <div class="head"><h3>${tx(s.name)}</h3></div>
+     <div class="tags"><span class="tag ${s.p===1?"p1":""}">${s.p===1?t().p1t:t().p2t}</span><span class="tag">${s.main?t().mainT:t().trainT}</span><span class="tag">${ORG[s.org][L]}</span></div>
+     <div class="meta">${LEC[s.id]?`Lecturer's walkthrough ${LEC[s.id].ts}`:""}</div>
+     ${cardTopHTML(s)}
+     <div class="actions">${hasDZ(s)?`<a class="btn zoom" href="${dzUrl(s,true)}" target="_top" data-nav>${t().zoom}</a>`:""}${lectBtn(s,"a")}</div>
+     ${onlineHTML(s)}
+   </div>
+   <div class="detail">${stepsHTML(s,{noChips:true})}</div>
+   </article>`;
+}
+let folds = store("pato-folds") || {};
+const foldOpen = k => folds[k] ? "open" : "";
+function wireFolds(){ main.querySelectorAll("details[data-fold]").forEach(d=>d.ontoggle=()=>{ folds[d.dataset.fold]=d.open; store("pato-folds",folds); }); }
+function renderAtlas(){
+  const list = filtered();
+  let html = `<div class="folds">` + examBox() + `<details class="template fold" data-fold="tpl" ${foldOpen("tpl")}><summary><h2>${t().tplTitle}</h2></summary><ol>${t().tpl.map(x=>`<li>${x}</li>`).join("")}</ol></details>`;
+  if(!list.length){ main.innerHTML = html + `</div>` + legendHTML() + `<p class="empty">${t().none}</p>`; wireFolds(); return; }
+  html += `<details class="toc fold" data-fold="toc" ${foldOpen("toc")}><summary><h2>${t().toc}</h2></summary><nav class="tocin" aria-label="${t().toc}">` + Object.entries(ORG).map(([k,v])=>{
+    const it = list.filter(s=>s.org===k); if(!it.length) return "";
+    return `<div class="grp"><b>${v[L]}</b>${it.map(s=>`<a href="#${s.id}" data-goto="${s.id}" class="${status[s.id]||""}">${tx(s.name)}</a>`).join("")}</div>`;
+  }).join("") + `</nav></details></div>` + legendHTML();
+  for (const [k,v] of Object.entries(ORG)){
+    const items = list.filter(s=>s.org===k);
+    if(items.length) html += `<h2 class="section-title">${v[L]}</h2>` + items.map(cardHTML).join("");
+  }
+  main.innerHTML = html;
+  main.querySelectorAll("[data-gal]").forEach(el=>wireGallery(el, byId[el.dataset.gal]));
+  wireFolds();
+  main.querySelectorAll(".toc [data-goto]").forEach(a=>a.onclick=e=>{ e.preventDefault(); document.getElementById(a.dataset.goto).scrollIntoView({behavior:"smooth"}); });
+}
+
+// ----- Blindtest -----
+let qCur=null, qShown=false, qImg=0, qSession={ok:0,again:0}, qChecks=[];
+// Kortbunke: hvert snit i filteret én gang pr. runde (tilfældig rækkefølge); fejlede snit indsættes én gang ekstra 3 kort senere.
+let qDeck=[], qDeckKey="";
+function pickQuiz(){
+  const pool = filtered(); if(!pool.length) return null;
+  const key = pool.map(s=>s.id).join(",");
+  if(key!==qDeckKey){ qDeckKey=key; qDeck=[]; }
+  qDeck = qDeck.filter(id=>byId[id] && pool.includes(byId[id]));
+  if(!qDeck.length){
+    qDeck = shuffle(pool.map(s=>s.id));
+    const cur = qMode==="mcq" ? (mq&&mq.s) : qCur;
+    if(cur && qDeck.length>1 && qDeck[0]===cur.id) qDeck.push(qDeck.shift());
+  }
+  return byId[qDeck.shift()];
+}
+// Historik til "Forrige": ← lægger det aktuelle snit tilbage forrest i bunken, så → kommer frem til det igen.
+let qHist=[];
+const curQ = () => qMode==="mcq" ? (mq&&mq.s) : qCur;
+function pushHist(s){ if(!s) return; qHist.push(s.id); if(qHist.length>60) qHist.shift(); }
+function qBack(){ let id; while(qHist.length && !(byId[id=qHist.pop()] && filtered().includes(byId[id]))) id=null;
+  if(!id) return; const cur=curQ(); if(cur && cur.id!==id) qDeck.unshift(cur.id);
+  if(qMode==="mcq"){ mq=buildMCQ(byId[id]); } else { qCur=byId[id]; qShown=false; qChecks=[]; } qImg=0; renderQuiz(false); }
+function qNav(){ const n=filtered().length, i=Math.min(n, Math.max(1, n-qDeck.length));
+  return `<div class="qnav"><button class="btn sm" id="qback" ${qHist.length?"":"disabled"}><span class="kbd">←</span> ${t().back}</button>
+    <span class="ctr">${t().ctr(i,n)}</span>
+    ${qMode==="mcq"&&mq&&!mq.finished?`<button class="btn sm" id="qpeek">${t().peek}<span class="kbd">V</span></button>`:""}
+    <button class="btn sm" id="qskip">${t().skip}<span class="kbd">→</span></button></div>`; }
+function wireNav(){ const b=document.getElementById("qback"); if(b) b.onclick=qBack;
+  const k=document.getElementById("qskip"); if(k) k.onclick=()=>renderQuiz(true);
+  const p=document.getElementById("qpeek"); if(p) p.onclick=mqPeek; }
+function mqPeek(){ if(!mq||mq.finished) return; mq.finished=true; mq.peek=true; renderMCQ(false); }
+function requeue(s){ if(!s || !qDeck.length || qDeck.includes(s.id)) return; qDeck.splice(Math.min(3,qDeck.length),0,s.id); }
+function renderQuiz(next){
+  if(qMode==="mcq") return renderMCQ(next);
+  if(next || !qCur || !filtered().includes(qCur)){ if(next) pushHist(qCur); qCur=pickQuiz(); qShown=false; qImg=0; qChecks=[]; }
+  if(!qCur){ main.innerHTML = `<p class="empty">${t().none}</p>`; return; }
+  const s = qCur, im = origImgs(s);
+  main.innerHTML = modeBar() + `<section class="quiz">
+    <div class="gallery">
+      <div class="stage"><img src="${im[qImg].src}" alt="${t().origCap[im[qImg].k]}" data-lb></div>
+      ${hasDZ(s)?`<a class="btn zoom zoomtag" href="${dzUrl(s,qShown,'q')}" target="_top" data-nav>${t().zoomQ}</a>`:""}
+      <div class="thumbs">${im.map((o,i)=>`<figure class="${i===qImg?"on":""}" data-i="${i}"><img src="${o.src}" alt="${t()[o.k]}"><figcaption>${t()[o.k]}</figcaption></figure>`).join("")}</div>
+    </div>
+    <div class="q">
+      ${qNav()}
+      <h2 style="font-size:20px">${t().qTitle}</h2>
+      <p class="prompt">${t().qPrompt}</p>
+      <div><b style="font-size:14px">${t().checkT}</b><ul class="check">${t().checks.map((c,i)=>`<li><label><input type="checkbox" id="chk${i}" data-c="${i}" ${qChecks[i]?"checked":""}> ${c}</label></li>`).join("")}</ul></div>
+      <details><summary>${t().qHint}</summary>${tx(s.cas)}</details>
+      ${qShown?`<div class="answer">
+        <div class="head"><h3>${tx(s.name)}</h3><span class="en">${ORG[s.org][L]}</span></div>
+        <div class="body">${cardBodyHTML(s)}</div>
+        <details><summary>${t().annotCmp}</summary><img class="annot" src="${annImgs(s)[0]}" alt="${tx(s.name)}" data-lb></details>
+        <div class="actions"><button class="btn ok" data-q="ok">${t().knew}<span class="kbd">1</span></button><button class="btn again" data-q="again">${t().rep}<span class="kbd">2</span></button>${lectBtn(s,"q")}</div>
+        ${onlineHTML(s)}
+      </div>`:`<div class="actions"><button class="btn primary" id="reveal">${t().reveal}<span class="kbd" style="color:inherit">␣</span></button></div>`}
+      <p class="stats">${t().qStats(qSession.ok,qSession.again)}</p>
+      <p class="stats">${t().keysHelp}</p>
+    </div></section>`;
+  wireModeBar(); wireNav();
+  main.querySelectorAll(".quiz .thumbs figure").forEach(f=>f.onclick=()=>{ qImg=+f.dataset.i; renderQuiz(false); });
+  main.querySelectorAll("[data-c]").forEach(c=>c.onchange=()=>{ qChecks[+c.dataset.c]=c.checked; });
+  const rv=document.getElementById("reveal"); if(rv) rv.onclick=reveal;
+  main.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>rate(b.dataset.q));
+}
+// ----- OSCE-station (MCQ) -----
+let qMode = "mcq"; // self-rating mode removed: the blind test is always the OSCE station
+let mq = null, mqSession = {st:0, ok:0, tot:0, miss:[]}, mqTimer = null;
+const MQT = { da:{mode:["Selvvurdering","OSCE-station (MCQ)"], st:"OSCE-station", of:(i,n)=>`Spørgsmål ${i} af ${n}`, organ:"Hvilket organ er snittet fra?", diag:"Hvad er diagnosen?", next:"Næste spørgsmål", nextSt:"Næste station", done:(k,n)=>`${k} af ${n} rigtige`, right:"Rigtigt.", wrong:"Forkert. Rigtigt svar:", round:(st,ok,tot)=>`Denne runde: ${st} stationer · ${ok} af ${tot} spørgsmål rigtige`, miss:"Fejl i denne runde", tip:"Eksamen: 7 min, 6–8 spørgsmål om organ, diagnose, IHC, genetik og klinik. Tal 1–6 vælger svar, Enter går videre, V viser svaret, ←/→ går til forrige/næste snit.", over:"Tiden er gået, men svar færdigt", full:"Hele svaret"},
+             en:{mode:["Self-rating","OSCE station (MCQ)"], st:"OSCE station", of:(i,n)=>`Question ${i} of ${n}`, organ:"Which organ is the slide from?", diag:"What is the diagnosis?", next:"Next question", nextSt:"Next station", done:(k,n)=>`${k} of ${n} correct`, right:"Correct.", wrong:"Wrong. Correct answer:", round:(st,ok,tot)=>`This round: ${st} stations · ${ok} of ${tot} questions correct`, miss:"Mistakes this round", tip:"Exam: 7 min, 6–8 questions on organ, diagnosis, IHC, genetics and clinical. Keys 1–6 choose, Enter moves on, V shows the answer, ←/→ go to the previous/next slide.", over:"Time is up, but finish answering", full:"Full answer"} };
+const mt = () => MQT[L];
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+function modeBar(){ return ""; }
+function modeBarOld(){ return `<div class="qmode" role="tablist">${["self","mcq"].map((m,i)=>`<button data-qm="${m}" aria-pressed="${qMode===m}">${mt().mode[i]}</button>`).join("")}</div>`; }
+function wireModeBar(){ main.querySelectorAll("[data-qm]").forEach(b=>b.onclick=()=>{ qMode=b.dataset.qm; store("pato-qmode",qMode); renderQuiz(false); }); }
+function buildMCQ(s){
+  const qs = [];
+  const orgs = Object.keys(ORG);
+  qs.push({q:mt().organ, opts:shuffle(orgs).map(k=>({t:ORG[k][L], ok:k===s.org})), x:tx(s.organ)});
+  const pairIds = PAIRS.filter(p=>p.ids.includes(s.id)).flatMap(p=>p.ids).filter(id=>id!==s.id);
+  const same = shuffle(S.filter(o=>o.org===s.org && o.id!==s.id).map(o=>o.id));
+  const others = shuffle(S.filter(o=>o.id!==s.id).map(o=>o.id));
+  const dis = [...new Set([...shuffle(pairIds), ...same, ...others])].slice(0,3);
+  qs.push({q:mt().diag, dx:1, opts:shuffle([s.id,...dis]).map(id=>({t:tx(byId[id].name), ok:id===s.id, id})), x:tx(s.keys).join(" · ")});
+  for(const r of shuffle((window.QB&&QB[s.id])||[]).slice(0,6)){
+    const o = (L==="da"?r[2]:r[3]).map((t,i)=>({t, ok:i===0}));
+    qs.push({q:L==="da"?r[0]:r[1], opts:shuffle(o), x:L==="da"?r[4]:r[5]});
+  }
+  return {s, qs, i:0, pick:null, score:0, t0:Date.now(), finished:false, L};
+}
+function fmtClock(ms){ const r=Math.max(0,420000-ms), m=Math.floor(r/60000), sec=Math.floor(r%60000/1000); return m+":"+String(sec).padStart(2,"0"); }
+function tick(){ const el=document.getElementById("mqclock"); if(!el||!mq){ clearInterval(mqTimer); return; }
+  const ms=Date.now()-mq.t0; el.textContent="⏱ "+fmtClock(ms); el.classList.toggle("low", ms>360000); el.classList.toggle("over", ms>=420000);
+  if(ms>=420000) el.title=mt().over; }
+function renderMCQ(next){
+  if(next || !mq || !filtered().includes(mq.s)){ if(next&&mq) pushHist(mq.s); const s=pickQuiz(); mq = s ? buildMCQ(s) : null; qImg=0; }
+  if(mq && mq.L!==L && !mq.finished){ const t0=mq.t0; mq=buildMCQ(mq.s); mq.t0=t0; }
+  if(!mq){ main.innerHTML = modeBar()+`<p class="empty">${t().none}</p>`; wireModeBar(); return; }
+  const s=mq.s, im=origImgs(s), Q=mq.qs[mq.i], n=mq.qs.length;
+  const optHTML = Q.opts.map((o,j)=>{ let cls="";
+      if(mq.pick!==null){ if(o.ok) cls="right"; else if(j===mq.pick) cls="wrong"; else cls="dim"; }
+      return `<button class="opt ${cls}" data-o="${j}" ${mq.pick!==null?"disabled":""}><span class="kbd">${j+1}</span> ${o.t}</button>`; }).join("");
+  const fb = mq.pick===null ? "" : (Q.opts[mq.pick].ok ? `<p class="fb ok"><b>${mt().right}</b> ${Q.x}</p>` : `<p class="fb no"><b>${mt().wrong}</b> ${Q.opts.find(o=>o.ok).t}. ${Q.x}</p>`);
+  const last = mq.i===n-1;
+  const body = mq.finished ? `
+      <div class="mqdone"><h3>${tx(s.name)}</h3><p class="score${mq.peek?" peek":""}">${mq.peek?t().peeked:mt().done(mq.score,n)}</p>
+        <ul class="keys">${tx(s.keys).map(k=>`<li>${k}</li>`).join("")}</ul>
+        <details open><summary>${mt().full}</summary><div class="body">${stepsHTML(s)}</div></details>
+        <div class="actions"><button class="btn primary" id="mqnext">${mt().nextSt}<span class="kbd" style="color:inherit">↵</span></button>${lectBtn(s,"q")}</div>
+        ${onlineHTML(s)}</div>`
+    : `<p class="mqq"><span>${mt().of(mq.i+1,n)}</span>${Q.q}</p><div class="opts">${optHTML}</div>${fb}
+       ${mq.pick!==null?`<div class="actions"><button class="btn primary" id="mqgo">${last?mt().done(mq.score,n)+" →":mt().next}<span class="kbd" style="color:inherit">↵</span></button></div>`:""}`;
+  main.innerHTML = modeBar() + `<section class="quiz mcq">
+    <div class="gallery">
+      <div class="stage"><img src="${im[qImg].src}" alt="${t().origCap[im[qImg].k]}" data-lb></div>
+      ${hasDZ(s)?`<a class="btn zoom zoomtag" href="${dzUrl(s,mq.finished,'q')}" target="_top" data-nav>${t().zoomQ}</a>`:""}
+      <div class="thumbs">${im.map((o,i)=>`<figure class="${i===qImg?"on":""}" data-i="${i}"><img src="${o.src}" alt="${t()[o.k]}"><figcaption>${t()[o.k]}</figcaption></figure>`).join("")}</div>
+    </div>
+    <div class="q">
+      ${qNav()}
+      <div class="mqhead"><h2 style="font-size:20px">${mt().st}</h2><span class="clock" id="mqclock"></span></div>
+      <div class="mqbar"><i style="width:${Math.round(100*(mq.i+(mq.pick!==null||mq.finished?1:0))/n)}%"></i></div>
+      ${mq.finished?"":`<details><summary>${t().qHint}</summary>${tx(s.cas)}</details>`}
+      ${body}
+      <p class="stats">${mt().round(mqSession.st,mqSession.ok,mqSession.tot)}</p>
+      ${mqSession.miss.length?`<details class="miss"><summary>${mt().miss} (${mqSession.miss.length})</summary><ul>${mqSession.miss.map(m=>`<li><a href="#${m.id}" data-goto="${m.id}">${tx(byId[m.id].name)}</a>: ${m.q}</li>`).join("")}</ul></details>`:""}
+      <p class="stats">${mt().tip}</p>
+    </div></section>`;
+  wireModeBar(); wireNav();
+  main.querySelectorAll(".quiz .thumbs figure").forEach(f=>f.onclick=()=>{ qImg=+f.dataset.i; renderMCQ(false); });
+  main.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>mqAnswer(+b.dataset.o));
+  const g=document.getElementById("mqgo"); if(g) g.onclick=mqAdvance;
+  const nx=document.getElementById("mqnext"); if(nx) nx.onclick=()=>renderMCQ(true);
+  main.querySelectorAll(".miss [data-goto]").forEach(a=>a.onclick=e=>{ e.preventDefault(); setView("atlas"); requestAnimationFrame(()=>document.getElementById(a.dataset.goto)?.scrollIntoView()); });
+  clearInterval(mqTimer); tick(); mqTimer=setInterval(tick,1000);
+}
+function mqAnswer(j){ if(!mq||mq.finished||mq.pick!==null) return; const Q=mq.qs[mq.i]; if(j<0||j>=Q.opts.length) return;
+  mq.pick=j; mqSession.tot++; if(Q.opts[j].ok){ mq.score++; mqSession.ok++; } else { mqSession.miss.push({id:mq.s.id, q:Q.q}); if(Q.dx) logConf(mq.s.id, Q.opts[j].id); }
+  renderMCQ(false); }
+function mqAdvance(){ if(!mq) return; if(mq.finished){ renderMCQ(true); return; } if(mq.pick===null) return;
+  if(mq.i<mq.qs.length-1){ mq.i++; mq.pick=null; renderMCQ(false); return; }
+  mq.finished=true; mqSession.st++; if(window.progLog) progLog.osce(mq.s.id, mq.score, mq.qs.length); status[mq.s.id] = mq.score>=Math.ceil(.8*mq.qs.length) ? "ok" : "again"; if(status[mq.s.id]==="again") requeue(mq.s); saveStatus(); renderMCQ(false); }
+
+function reveal(){ if(!qShown){ qShown=true; renderQuiz(false); } }
+function rate(v){ if(!qShown||!qCur) return; status[qCur.id]=v; if(window.progLog) progLog.self(qCur.id, v); qSession[v]++; if(v==="again") requeue(qCur); saveStatus(); renderQuiz(true); }
+
+// ----- Forvekslingspar -----
+const PT = {
+  da:{browse:"Gennemse", drill:"Øv: Hvilken er hvilken?", which:n=>`Hvilket billede viser <b>${n}</b>?`, right:"Rigtigt.", wrong:l=>`Nej, det var billede ${l}.`,
+      next:"Næste par", stats:(n,ok)=>`${n} par øvet · ${ok} helt rigtige`, allOk:"Alle rigtige.", someWrong:"Parret kommer igen om lidt.",
+      showCmp:"Vis forskelle", tb:"Placenta og pædiatri bygger på kort og lærebog, indtil Micro4-forelæsningen (2026) er gennemgået.",
+      conf:"Dine forvekslinger", confP:"Fra blindtestens diagnosespørgsmål og fra øvelsen her: snittet og det, du troede, det var.",
+      confRow:(a,b,n)=>`<b>${a}</b> → du svarede <b>${b}</b> · ${n}×`, cmp:"Sammenlign", reset:"Nulstil", close:"Luk",
+      adhocQ:"Der er ingen færdig tabel for netop dette par. Sammenlign nøglefund og differentialdiagnose.", or:"eller", enl:"Forstør", feat:"Træk"},
+  en:{browse:"Browse", drill:"Drill: Which is which?", which:n=>`Which image shows <b>${n}</b>?`, right:"Correct.", wrong:l=>`No, it was image ${l}.`,
+      next:"Next pair", stats:(n,ok)=>`${n} pairs drilled · ${ok} fully correct`, allOk:"All correct.", someWrong:"This pair will come back shortly.",
+      showCmp:"Show differences", tb:"Placenta and paediatrics are based on the cards and textbook until the Micro4 lecture (2026) has been reviewed.",
+      conf:"Your confusions", confP:"From the blind test's diagnosis question and from the drill here: the slide, and what you took it for.",
+      confRow:(a,b,n)=>`<b>${a}</b> → you answered <b>${b}</b> · ${n}×`, cmp:"Compare", reset:"Reset", close:"Close",
+      adhocQ:"There is no ready-made table for this exact pair. Compare key findings and differential diagnosis.", or:"or", enl:"Enlarge", feat:"Feature"}
+};
+const pt = () => PT[L];
+const LET = "ABC";
+let pairMode = "browse", pairMag = {}, pd = null, adhoc = null;
+let conf = store("pato-conf") || {};
+function logConf(trueId, thoughtId){ if(!trueId||!thoughtId||trueId===thoughtId) return; const k=trueId+">"+thoughtId; conf[k]=(conf[k]||0)+1; store("pato-conf",conf); }
+const imgAt = (s,m) => { const k=origKinds(s); return `orig/${s.id}-${k.includes(m)?m:(m==="mid"?"hi":k[k.length-1])}.jpg`; };
+const pairList = () => { const vis=new Set(filtered().map(s=>s.id)); return PAIRS.map((p,i)=>({...p,i})).filter(p=>p.ids.some(id=>vis.has(id))); };
+const magOf = key => pairMag[key] || (key==="d" ? (pd&&pd.cur&&pd.cur.m) : key==="x" ? "mid" : PAIRS[key]?.m) || "mid";
+const magBar = key => `<div class="qmode magbar" data-pm="${key}">${["ov","mid","hi"].map(m=>`<button data-mag="${m}" aria-pressed="${magOf(key)===m}">${t()[m]}</button>`).join("")}</div>`;
+const zoomA = (s,named) => hasDZ(s) ? `<a class="btn zoom sm" href="${dzUrl(s,named,'p')}" target="_top" data-nav>${t().zoom}</a>` : "";
+function cmpTable(p, heads){
+  if(!p.r) return "";
+  return `<div class="cmpwrap"><table class="cmp"><thead><tr><th>${pt().feat}</th>${heads.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${
+    p.r.map(r=>`<tr><th>${L==="da"?r[0]:r[1]}</th>${r.slice(2).map(v=>`<td>${L==="da"?v[0]:v[1]}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+function pairSection(p, key, extra=""){
+  const m = magOf(key), names = p.ids.map(id=>tx(byId[id].name));
+  const fig = id => { const s=byId[id];
+    return `<figure><img src="${imgAt(s,m)}" alt="${hideNames?"":tx(s.name)}" loading="lazy" data-lb>
+      <figcaption class="${hideNames?"hide":""}"><b><a href="#${s.id}" data-goto="${s.id}">${tx(s.name)}</a></b>${hideNames?"":tx(s.keys).join(" · ")}${p.adhoc&&!hideNames?`<div class="ddx">${tx(s.ddx)}</div>`:""}</figcaption>
+      <div class="figact">${zoomA(s,!hideNames)}</div></figure>`; };
+  const tbl = cmpTable(p, hideNames ? p.ids.map((_,j)=>LET[j]) : names);
+  return `<section class="pair" id="pair-${key}"><div class="phead"><h3>${hideNames?names.map((_,j)=>LET[j]).join(` ${pt().or} `)+"?":tx(p.t)}</h3>${magBar(key)}${extra}</div>
+    <div class="pq">${tx(p.q)}</div><div class="cols">${p.ids.map(fig).join("")}</div>
+    ${tbl ? (hideNames ? `<details class="cmpd"><summary>${pt().showCmp}</summary>${tbl}</details>` : tbl) : ""}
+    ${p.tb?`<p class="tbnote">${pt().tb}</p>`:""}</section>`;
+}
+function confHTML(){
+  const rows = Object.entries(conf).map(([k,n])=>{ const [a,b]=k.split(">"); return {a,b,n}; }).filter(x=>byId[x.a]&&byId[x.b]).sort((x,y)=>y.n-x.n).slice(0,6);
+  if(!rows.length) return "";
+  return `<section class="pair conf"><div class="phead"><h3>${pt().conf}</h3><button class="btn" id="confReset">${pt().reset}</button></div><div class="pq">${pt().confP}</div>
+    <ul class="conflist">${rows.map(x=>`<li><span>${pt().confRow(tx(byId[x.a].name),tx(byId[x.b].name),x.n)}</span><button class="btn" data-cmp="${x.a},${x.b}">${pt().cmp}</button></li>`).join("")}</ul></section>`;
+}
+function adhocPair(a,b){
+  const pi = PAIRS.findIndex(p=>p.ids.includes(a)&&p.ids.includes(b));
+  if(pi>=0) return {...PAIRS[pi], key:"x"};
+  return {t:{da:`${byId[a].name.da} ${PT.da.or} ${byId[b].name.da}?`, en:`${byId[a].name.en} ${PT.en.or} ${byId[b].name.en}?`}, q:{da:PT.da.adhocQ,en:PT.en.adhocQ}, ids:[a,b], m:"mid", adhoc:true, key:"x"};
+}
+// --- øvelse ---
+function pdNext(){
+  const list = pairList(); if(!list.length){ pd=null; return; }
+  const keyNow = list.map(p=>p.i).join(",");
+  if(!pd || pd.key!==keyNow) pd = {key:keyNow, deck:[], req:[], sess:{n:0,ok:0}, cur:null};
+  pd.deck = pd.deck.filter(i=>list.some(p=>p.i===i));
+  if(!pd.deck.length){ pd.req = []; pd.deck = shuffle(list.map(p=>p.i)); if(pd.cur && pd.deck.length>1 && pd.deck[0]===pd.cur.pi) pd.deck.push(pd.deck.shift()); }
+  const pi = pd.deck.shift(), p = PAIRS[pi];
+  const asks = shuffle(p.ids).slice(0, p.ids.length-1);
+  pd.cur = {pi, order:shuffle(p.ids), asks, k:0, picks:[], assigned:{}, done:false, m:p.m, last:null};
+  delete pairMag.d;
+}
+function pdPick(j){
+  const c = pd&&pd.cur; if(!c||c.done) return;
+  const got = c.order[j], want = c.asks[c.k]; if(got===undefined || c.assigned[got]) return;
+  const ok = got===want; if(!ok) logConf(got, want);
+  c.picks.push({want, got, ok}); c.assigned[want]=true; c.last={ok, l:LET[c.order.indexOf(want)]};
+  c.k++;
+  if(c.k>=c.asks.length){ c.order.forEach(id=>c.assigned[id]=true); c.done=true; pd.sess.n++;
+    const all = c.picks.every(x=>x.ok); if(all) pd.sess.ok++; else if(!pd.deck.includes(c.pi) && !(pd.req||[]).includes(c.pi)){ (pd.req ||= []).push(c.pi); pd.deck.splice(Math.min(3,pd.deck.length),0,c.pi); } }
+  renderPairs();
+  if(c.done) requestAnimationFrame(()=>document.getElementById("pddone")?.scrollIntoView({block:"nearest",behavior:"smooth"}));
+}
+function drillHTML(){
+  if(!pd || !pd.cur) pdNext();
+  if(!pd || !pd.cur) return `<p class="empty">${t().none}</p>`;
+  const c = pd.cur, p = PAIRS[c.pi], m = magOf("d");
+  const figs = c.order.map((id,j)=>{ const s=byId[id], shown=c.done||c.assigned[id];
+    const pk = c.picks.find(x=>x.want===id), cls = !shown ? "" : c.done && !pk ? "" : pk && pk.ok ? "okc" : pk ? "noc" : "";
+    return `<figure class="${cls}"><button class="pick" ${c.done?`data-lbsrc="${imgAt(s,m)}"`:`data-pick="${j}"`} ${shown&&!c.done?"disabled":""} aria-label="${L==="da"?"Billede":"Image"} ${LET[j]}"><img src="${imgAt(s,m)}" alt=""></button>
+      <figcaption><span class="let">${LET[j]}</span>${shown?`<b>${tx(s.name)}</b>${c.done?`<span class="pk">${tx(s.keys).join(" · ")}</span>`:""}`:""}</figcaption>
+      <div class="figact"><button class="btn" data-lbsrc="${imgAt(s,m)}">${pt().enl}</button>${c.done?zoomA(s,true):""}</div></figure>`; }).join("");
+  const fb = c.last ? `<p class="fb ${c.last.ok?"ok":"no"}"><b>${c.last.ok?pt().right:pt().wrong(c.last.l)}</b></p>` : "";
+  const prompt = c.done ? "" : `<p class="mqq"><span>${c.k+1} / ${c.asks.length}</span><span class="pdq">${pt().which(tx(byId[c.asks[c.k]].name))} <i class="kbd">1–${c.order.length}</i></span></p>`;
+  const all = c.done && c.picks.every(x=>x.ok);
+  const nextBtn = id => `<button class="btn primary" id="${id}">${pt().next}<span class="kbd" style="color:inherit">↵</span></button>`;
+  const doneTop = c.done ? `<div class="pddone" id="pddone"><p class="fb ${all?"ok":"no"}"><b>${tx(p.t)}</b> ${all?pt().allOk:pt().someWrong}</p>${nextBtn("pdnext")}</div>` : "";
+  const done = c.done ? `${cmpTable(p, p.ids.map(id=>tx(byId[id].name)+` (${LET[c.order.indexOf(id)]})`))}
+      ${p.tb?`<p class="tbnote">${pt().tb}</p>`:""}
+      <div class="actions">${nextBtn("pdnext2")}</div>` : "";
+  return `<section class="pair drill"><div class="phead"><h3>${pt().drill.replace(/^[^:]+:\s*/,"")}</h3>${magBar("d")}</div>
+    <p class="stats">${pt().stats(pd.sess.n,pd.sess.ok)}</p>
+    <div class="pq">${tx(p.q)}</div>${prompt}${c.done?"":fb}${doneTop}
+    <div class="cols">${figs}</div>${c.done?fb:""}${done}</section>`;
+}
+function renderPairs(){
+  const list = pairList();
+  const top = `<div class="actions"><div class="qmode">${["browse","drill"].map(mo=>`<button data-pmode="${mo}" aria-pressed="${pairMode===mo}">${pt()[mo]}</button>`).join("")}</div>
+    ${pairMode==="browse"?`<button class="btn" id="hideN" aria-pressed="${hideNames}">${hideNames?t().showNames:t().hideNames}</button>`:""}</div>`;
+  let body;
+  if(pairMode==="drill") body = drillHTML();
+  else {
+    const ah = adhoc ? adhocPair(adhoc[0],adhoc[1]) : null;
+    body = confHTML() + (ah ? pairSection(ah,"x",`<button class="btn" id="ahclose">${pt().close}</button>`) : "") +
+      (list.map(p=>pairSection(p,p.i)).join("") || `<p class="empty">${t().none}</p>`);
+  }
+  main.innerHTML = top + body;
+  main.querySelectorAll("[data-pmode]").forEach(b=>b.onclick=()=>{ pairMode=b.dataset.pmode; renderPairs(); window.scrollTo(0,0); });
+  const hn=document.getElementById("hideN"); if(hn) hn.onclick=()=>{ hideNames=!hideNames; renderPairs(); };
+  main.querySelectorAll(".magbar").forEach(bar=>bar.querySelectorAll("[data-mag]").forEach(b=>b.onclick=()=>{ pairMag[bar.dataset.pm]=b.dataset.mag; const y=scrollY; renderPairs(); window.scrollTo(0,y); }));
+  main.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>pdPick(+b.dataset.pick));
+  main.querySelectorAll("[data-lbsrc]").forEach(b=>b.onclick=()=>{ document.getElementById("lbimg").src=b.dataset.lbsrc; document.getElementById("lb").classList.add("open"); });
+  ["pdnext","pdnext2"].forEach(id=>{ const nx=document.getElementById(id); if(nx) nx.onclick=()=>{ pdNext(); renderPairs(); document.querySelector(".pair.drill")?.scrollIntoView({block:"start"}); }; });
+  main.querySelectorAll("[data-cmp]").forEach(b=>b.onclick=()=>{ adhoc=b.dataset.cmp.split(","); delete pairMag.x; renderPairs(); document.getElementById("pair-x")?.scrollIntoView({block:"start"}); });
+  const ac=document.getElementById("ahclose"); if(ac) ac.onclick=()=>{ adhoc=null; renderPairs(); };
+  const cr=document.getElementById("confReset"); if(cr) cr.onclick=()=>{ conf={}; store("pato-conf",conf); renderPairs(); };
+  main.querySelectorAll("[data-goto]").forEach(a=>a.onclick=e=>{ e.preventDefault(); setView("atlas"); requestAnimationFrame(()=>document.getElementById(a.dataset.goto)?.scrollIntoView()); });
+}
+
+function render(){ document.body.classList.toggle("v-progress", view==="progress"); main.classList.toggle("testing", view==="atlas" && !!window.testing); if(view==="atlas") renderAtlas(); else if(view==="quiz") renderQuiz(false); else if(view==="markers") renderMarkers(); else if(view==="progress") renderProgress(); else renderPairs(); }
+function setView(v){ view=v; chrome(); render(); window.scrollTo(0,0); }
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setView(b.dataset.view));
+(() => { // topbar: gem ved scroll ned, vis ved scroll op eller via knappen
+  const bar=document.getElementById("bar"), pull=document.getElementById("barpull");
+  let lastY=scrollY, anchor=scrollY;
+  const set=h=>{ bar.classList.toggle("hid",h); pull.classList.toggle("on",h); pull.textContent=(L==="da"?"☰ Vis menu":"☰ Show menu"); };
+  pull.onclick=()=>{ set(false); anchor=scrollY; };
+  addEventListener("scroll",()=>{ const y=scrollY;
+    if(getComputedStyle(bar).position!=="sticky"){ set(false); lastY=y; return; }
+    if(y<140) { set(false); anchor=y; }
+    else if(y>lastY){ if(y-anchor>120) set(true); }
+    else { anchor=y; if(lastY-y>6) set(false); }
+    lastY=y; },{passive:true});
+  set(false);
+})();
+document.getElementById("p1only").onclick = e => { p1only=!p1only; e.currentTarget.setAttribute("aria-pressed",p1only); render(); };
+document.getElementById("search").oninput = e => { q=e.target.value; render(); };
+
+main.addEventListener("click", e=>{
+  const b = e.target.closest("[data-st]");
+  if(b){ const id=b.dataset.id, st=b.dataset.st; if(status[id]===st) delete status[id]; else status[id]=st; saveStatus();
+    const card=document.getElementById(id); card.className="card "+(status[id]||"");
+    card.querySelectorAll("[data-st]").forEach(x=>x.setAttribute("aria-pressed", status[id]===x.dataset.st));
+    const tl=main.querySelector(`.toc [data-goto="${id}"]`); if(tl) tl.className=status[id]||""; return; }
+  const z = e.target.closest("[data-dzopen]");
+  if(z){ openDZ(z.dataset.dzopen, !!z.dataset.dzq && !qShown); return; }
+  const im = e.target.closest("img[data-lb]");
+  if(im){ document.getElementById("lbimg").src=im.src; document.getElementById("lb").classList.add("open"); }
+});
+const lb=document.getElementById("lb");
+lb.onclick = e => { if(e.target.id!=="lbimg") lb.classList.remove("open"); };
+document.addEventListener("keydown", e=>{
+  if(dzOpen){ if(e.key==="Escape") closeDZ(); return; }
+  if(e.key==="Escape"){ lb.classList.remove("open"); return; }
+  if(view==="pairs" && pairMode==="drill" && pd && pd.cur){
+    if(/^[1-3]$/.test(e.key)) pdPick(+e.key-1);
+    else if(e.key==="Enter" && pd.cur.done){ e.preventDefault(); pdNext(); renderPairs(); }
+    return; }
+  if(view!=="quiz" || /INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type!=="checkbox") return;
+  if(e.key==="ArrowLeft"){ qBack(); return; }
+  if(qMode==="mcq"){ if(/^[1-6]$/.test(e.key)) mqAnswer(+e.key-1); else if(e.key==="Enter"){ e.preventDefault(); mqAdvance(); } else if(e.key==="ArrowRight") renderMCQ(true); else if(e.key==="v"||e.key==="V") mqPeek(); return; }
+  if(e.key===" "||e.key==="Enter"){ if(!qShown){ e.preventDefault(); reveal(); } }
+  else if(e.key==="1") rate("ok");
+  else if(e.key==="2") rate("again");
+  else if(e.key==="ArrowRight") renderQuiz(true);
+});
+
+// ----- Deep zoom (fuld opløsning) -----
+const DZI = window.DZ || {};
+const hasDZ = s => !!DZI[s.id];
+const LECT = window.LECT || {};
+const fmtT = x => Math.floor(x/60)+":"+String(x%60).padStart(2,"0");
+const lectBtn = (s,from) => { const c=LECT[s.id]; if(!c) return "";
+  const inPage = c.c && hasDZ(s); if(!inPage) return "";
+  const href = inPage ? dzUrl(s,true,from)+"-clip" : `https://uio.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=${c.id}&start=${c.t}`;
+  const tip = inPage ? (L==="da"?"Klippet afspilles oven på det zoombare snit":"The clip plays on top of the zoomable slide") : t().lectTip;
+  return `<a class="btn lect" href="${href}" ${inPage?'target="_top" data-nav':'target="_blank" rel="noopener"'} title="${tip} (${c.n} ${fmtT(c.t)}–${fmtT(c.e)})">${t().lect} · ${Math.max(1,Math.round((c.e-c.t)/60))} min${inPage?"":" ↗"}</a>`; };
+const UIODIR = {cervix:"cervix",corpus:"corpus",ovarie:"ovarier",placenta:"placenta",testis:"testis",paed:"pediatri"};
+const uioUrl = s => `https://studmed.uio.no/elaring/fag/patologi/kurs_m6/${UIODIR[s.org]}/${s.main?"":"var/"}${s.id}.html`;
+const onlineHTML = s => ""; // private site: no links out to UiO/Panopto
+const onlineHTMLOld = s => { const c=LECT[s.id];
+  return `<div class="online"><span>${t().onT}</span>
+    <a href="${uioUrl(s)}" target="_blank" rel="noopener">${t().onCase} ↗</a>
+    <a href="${MIC+s.mic}" target="_blank" rel="noopener">${t().mic} ↗</a>
+    ${c&&c.id?`<a href="https://uio.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=${c.id}&start=${c.t}" target="_blank" rel="noopener">▶ Panopto ${c.n} ${fmtT(c.t)} (${t().onLogin}) ↗</a>`:""}
+  </div>`; };
+const dzUrl = (s,named,from) => DZI[s.id].url + '#' + L + '-v2' + (named?'-navn':'') + '-' + (from||'a') + '_' + s.id;
+let dzOpen=false, osdP=null, viewer=null;
+function loadOSD(){
+  if(window.OpenSeadragon) return Promise.resolve();
+  return osdP ||= new Promise((res,rej)=>{ const sc=document.createElement("script");
+    sc.src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
+}
+async function openDZ(id, blind){
+  const s=byId[id], d=DZI[id]; if(!d) return;
+  dzOpen=true; const dz=document.getElementById("dz"); dz.classList.add("open");
+  document.getElementById("dzt").textContent = blind ? t().zUnknown : tx(s.name);
+  document.getElementById("dzhome").textContent=t().zHome; document.getElementById("dzfull").textContent=t().zFull; document.getElementById("dzclose").textContent=t().zClose;
+  const info=document.getElementById("dzinfo"); info.textContent=t().zLoad;
+  try{ await loadOSD(); }catch(e){ info.textContent="OpenSeadragon could not be loaded"; return; }
+  if(viewer){ viewer.destroy(); viewer=null; }
+  viewer = OpenSeadragon({ element:document.getElementById("dzv"), showNavigationControl:false,
+    showNavigator:true, navigatorPosition:"TOP_RIGHT", navigatorBackground:"#fff",
+    maxZoomPixelRatio:2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6, springStiffness:9,
+    immediateRender:false, blendTime:0.1, imageLoaderLimit:6, timeout:60000,
+    gestureSettingsMouse:{clickToZoom:false, dblClickToZoom:true},
+    tileSources:{ Image:{ xmlns:"http://schemas.microsoft.com/deepzoom/2008", Url:`dz/${id}_files/`, Format:d.fmt, Overlap:"0", TileSize:String(d.T), Size:{Width:String(d.W), Height:String(d.H)} } } });
+  window.dzViewer=viewer; viewer.addHandler("open", ()=>{ info.textContent=t().zInfo; });
+  viewer.addHandler("open-failed", ()=>{ info.textContent="The image could not be opened"; });
+}
+function closeDZ(){ dzOpen=false; document.getElementById("dz").classList.remove("open"); if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); if(viewer){ viewer.destroy(); viewer=null; } }
+document.querySelectorAll("[data-dz]").forEach(b=>b.onclick=()=>{
+  const a=b.dataset.dz; if(a==="close") return closeDZ(); if(!viewer) return;
+  if(a==="in") viewer.viewport.zoomBy(1.6); else if(a==="out") viewer.viewport.zoomBy(1/1.6); else if(a==="home") viewer.viewport.goHome();
+  else if(a==="full"){ const el=document.getElementById("dz"); (document.fullscreenElement?document.exitFullscreen():el.requestFullscreen?.())?.catch?.(()=>{}); }
+  viewer.viewport.applyConstraints();
+});
+
+// Tilbage fra et zoom-snit: #<id> = kortet i atlasset, #quiz-<id>[-shown] = blindtesten med samme snit
+// Zoom-sider åbnes i samme vindue (så en installeret app ikke sender dig ud i browseren). Gem tilstanden først.
+document.addEventListener("click", e=>{ const a=e.target.closest && e.target.closest("a[data-nav]"); if(!a) return;
+  store("pato-resume", {at:Date.now(), view, org, p1only, q, qMode, qDeck, qDeckKey, qSession, qChecks, qImg,
+    qCur: qCur&&qCur.id, qHist, mqSession, mq: mq ? {...mq, s:mq.s.id} : null,
+    pairMode, pairMag, pd, adhoc, hideNames, sy: scrollY}); }, true);
+(()=>{ const hh=decodeURIComponent((location.hash||"").slice(1));
+  if(hh==="markers"){ view="markers"; return; }
+  if(hh==="progress"){ view="progress"; return; }
+  const r=store("pato-resume"); try{ localStorage.removeItem("pato-resume"); }catch(e){}
+  const fresh = r && Date.now()-r.at < 6*3600e3;
+  if(fresh){ org=r.org??org; p1only=!!r.p1only; q=r.q||""; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||""; qSession=r.qSession||qSession; mqSession=r.mqSession||mqSession; qHist=r.qHist||[]; }
+  if(!hh){ if(fresh && r.view==="pairs"){ view="pairs"; pairMode=r.pairMode||"browse"; pairMag=r.pairMag||{}; pd=r.pd||null; adhoc=r.adhoc||null; hideNames=!!r.hideNames;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,r.sy||0))); } return; }
+  const m=hh.match(/^quiz-([a-z0-9]+)(-shown)?$/);
+  if(m && byId[m[1]]){ view="quiz"; qCur=byId[m[1]]; qShown=!!m[2];
+    if(fresh){ if(r.qCur===m[1]){ qChecks=r.qChecks||[]; qImg=r.qImg||0; }
+      if(r.mq && r.mq.s===m[1]){ mq={...r.mq, s:byId[m[1]]}; qImg=r.qImg||0; } }
+    if(!mq || mq.s.id!==m[1]){ mq=buildMCQ(byId[m[1]]); qImg=0; }
+    return; }
+  if(byId[hh]) requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById(hh)?.scrollIntoView()));
+})();
+chrome(); render();
+</script>
+</body>
+</html>
