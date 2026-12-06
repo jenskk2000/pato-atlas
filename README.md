@@ -2,7 +2,7 @@
 
 Address: https://pato-atlas.pato-atlas-site.workers.dev
 
-Login: Cloudflare Access (team `floral-moon-df51`). Approved people type their e-mail and get a one-time code; the session lasts 30 days. Add or remove people in the Cloudflare dashboard: Zero Trust > Access > Applications > "Pathology atlas" > policy "Approved students". The Worker also checks the Access token itself (`ACCESS_TEAM`, `ACCESS_AUD` in `wrangler.jsonc`); if those are removed it falls back to the old shared password (`SITE_PASSWORD`).
+Login: Cloudflare Access (team `floral-moon-df51`). Approved people type their e-mail and get a one-time code; the session lasts 30 days. Policy "Approved students" (Zero Trust > Access > Applications > "Pathology atlas") lets in any address at uio.no, studmed.uio.no or student.uio.no, plus the owner's own e-mail. The Worker also checks the Access token itself (`ACCESS_TEAM`, `ACCESS_AUD` in `wrangler.jsonc`); if those are removed it falls back to the old shared password (`SITE_PASSWORD`).
 
 A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its own: zoom and lecture clips are served from Cloudflare's private storage, not from claude.ai, UiO or Panopto. The Claude artifacts are unchanged and still work.
 
@@ -21,7 +21,7 @@ A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its
 
 ## Common tasks
 - Change the site: edit `public/`, commit and push to `main` on GitHub (jenskk2000/pato-atlas). Cloudflare Workers Builds then deploys automatically (`npx wrangler deploy`). A manual `npx wrangler@4 deploy` in this folder also works.
-- Add a student: add their e-mail to the "Approved students" policy (see Login above).
+- Students with a UiO address need nothing set up. Someone without one: add their e-mail to the "Approved students" policy.
 - Upload media again: `python3 upload_media.py` is for the old Worker route (removed). Use `upload_rest.py` instead, which puts files straight into R2 with wrangler (`WRANGLER=<path to wrangler> python3 upload_rest.py`), skipping keys in `work/tmp/pato-atlas-site/uploaded.txt`.
 
 UiO material: private use only. Keep the password lock and keep the bucket private.
