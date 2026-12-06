@@ -20,7 +20,7 @@ A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its
 - Total about 8.3 GB. Do not add more without checking the total.
 
 ## Common tasks
-- Change the site: edit `public/`, then `npx wrangler@4 deploy` in this folder.
+- Change the site: edit `public/`, commit and push to `main` on GitHub (jenskk2000/pato-atlas). Cloudflare Workers Builds then deploys automatically (`npx wrangler deploy`). A manual `npx wrangler@4 deploy` in this folder also works.
 - Add a student: add their e-mail to the "Approved students" policy (see Login above).
 - Upload media again: `python3 upload_media.py` is for the old Worker route (removed). Use `upload_rest.py` instead, which puts files straight into R2 with wrangler (`WRANGLER=<path to wrangler> python3 upload_rest.py`), skipping keys in `work/tmp/pato-atlas-site/uploaded.txt`.
 
