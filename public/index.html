@@ -493,9 +493,11 @@ const tx = f => (f && typeof f==="object" && !Array.isArray(f)) ? f[L] : f;
 const main = document.getElementById("main");
 
 function saveStatus(){ store("pato-status", status); updateProgress(); }
+// org is "alle" or one or more organ keys joined with commas (multi-select chips).
+const orgSet = () => org==="alle" ? null : new Set(String(org).split(",").filter(k=>ORG[k]));
 function filtered(){
-  const qq = q.trim().toLowerCase();
-  return S.filter(s => (org==="alle"||s.org===org) && (!p1only || s.p===1) &&
+  const qq = q.trim().toLowerCase(), os = orgSet();
+  return S.filter(s => (!os||os.has(s.org)) && (!p1only || s.p===1) &&
     (!qq || (s.name.da+" "+s.name.en+" "+s.uio).toLowerCase().includes(qq)));
 }
 function updateProgress(){
@@ -513,8 +515,11 @@ function chrome(){
   document.getElementById("search").placeholder = t().search;
   const c = document.getElementById("chips");
   const opts = [["alle", t().all], ...Object.entries(ORG).map(([k,v])=>[k,v[L]])];
-  c.innerHTML = opts.map(([k,v])=>`<button class="chip" data-org="${k}" aria-pressed="${k===org}">${v}</button>`).join("");
-  c.querySelectorAll("button").forEach(b=>b.onclick=()=>{ org=b.dataset.org; chrome(); render(); });
+  c.innerHTML = opts.map(([k,v])=>`<button class="chip" data-org="${k}" aria-pressed="${k==="alle" ? org==="alle" : !!orgSet()?.has(k)}">${v}</button>`).join("");
+  c.querySelectorAll("button").forEach(b=>b.onclick=()=>{ const k=b.dataset.org;
+    if(k==="alle") org="alle";
+    else { const os=orgSet()||new Set(); os.has(k)?os.delete(k):os.add(k); org = os.size ? Object.keys(ORG).filter(x=>os.has(x)).join(",") : "alle"; }
+    chrome(); render(); });
   updateProgress();
 }
 
@@ -677,8 +682,9 @@ function modeBarOld(){ return `<div class="qmode" role="tablist">${["self","mcq"
 function wireModeBar(){ main.querySelectorAll("[data-qm]").forEach(b=>b.onclick=()=>{ qMode=b.dataset.qm; store("pato-qmode",qMode); renderQuiz(false); }); }
 function buildMCQ(s){
   const qs = [];
-  const orgs = Object.keys(ORG);
-  qs.push({q:mt().organ, opts:shuffle(orgs).map(k=>({t:ORG[k][L], ok:k===s.org})), x:tx(s.organ)});
+  // Organ question: only among the organs chosen in the filter; skipped when just one is chosen.
+  const os = orgSet(), orgs = Object.keys(ORG).filter(k=>!os||os.has(k)||k===s.org);
+  if(orgs.length>1) qs.push({q:mt().organ, opts:shuffle(orgs).map(k=>({t:ORG[k][L], ok:k===s.org})), x:tx(s.organ)});
   const pairIds = PAIRS.filter(p=>p.ids.includes(s.id)).flatMap(p=>p.ids).filter(id=>id!==s.id);
   const same = shuffle(S.filter(o=>o.org===s.org && o.id!==s.id).map(o=>o.id));
   const others = shuffle(S.filter(o=>o.id!==s.id).map(o=>o.id));
@@ -688,7 +694,7 @@ function buildMCQ(s){
     const o = (L==="da"?r[2]:r[3]).map((t,i)=>({t, ok:i===0}));
     qs.push({q:L==="da"?r[0]:r[1], opts:shuffle(o), x:L==="da"?r[4]:r[5]});
   }
-  return {s, qs, i:0, pick:null, score:0, t0:Date.now(), finished:false, L};
+  return {s, qs, i:0, pick:null, score:0, t0:Date.now(), finished:false, L, org};
 }
 function fmtClock(ms){ const r=Math.max(0,420000-ms), m=Math.floor(r/60000), sec=Math.floor(r%60000/1000); return m+":"+String(sec).padStart(2,"0"); }
 function tick(){ const el=document.getElementById("mqclock"); if(!el||!mq){ clearInterval(mqTimer); return; }
@@ -697,6 +703,8 @@ function tick(){ const el=document.getElementById("mqclock"); if(!el||!mq){ clea
 function renderMCQ(next){
   if(next || !mq || !filtered().includes(mq.s)){ if(next&&mq) pushHist(mq.s); const s=pickQuiz(); mq = s ? buildMCQ(s) : null; qImg=0; }
   if(mq && mq.L!==L && !mq.finished){ const t0=mq.t0; mq=buildMCQ(mq.s); mq.t0=t0; }
+  // Organ filter changed before the first answer: rebuild so the organ question matches the filter.
+  else if(mq && mq.org!==org && mq.i===0 && mq.pick==null && !mq.finished){ const t0=mq.t0; mq=buildMCQ(mq.s); mq.t0=t0; }
   if(!mq){ main.innerHTML = modeBar()+`<p class="empty">${t().none}</p>`; wireModeBar(); return; }
   const s=mq.s, im=origImgs(s), Q=mq.qs[mq.i], n=mq.qs.length;
   const optHTML = Q.opts.map((o,j)=>{ let cls="";
