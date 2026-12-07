@@ -135,7 +135,8 @@ dd{margin:0}
 .mqbar{height:4px; background:var(--line); border-radius:2px; overflow:hidden}
 .mqbar i{display:block; height:100%; background:var(--hema); transition:width .3s}
 .mqq{margin:0; font-size:17px; font-weight:600; display:grid; gap:2px}
-.mqq span{font-size:12px; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.03em}
+.mqq .mqt{display:block} /* question text: one block, so glossary terms stay inline */
+.mqq .mql{font-size:12px; font-weight:500; color:var(--muted); text-transform:uppercase; letter-spacing:.03em}
 .opts{display:grid; gap:6px}
 .opt{display:flex; gap:10px; align-items:flex-start; text-align:left; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px; padding:9px 12px; font-size:15px; cursor:pointer}
 .opt:hover:not([disabled]){border-color:var(--hema)}
@@ -718,7 +719,7 @@ function renderMCQ(next){
         <details open><summary>${mt().full}</summary><div class="body">${stepsHTML(s)}</div></details>
         <div class="actions"><button class="btn primary" id="mqnext">${mt().nextSt}<span class="kbd" style="color:inherit">↵</span></button>${lectBtn(s,"q")}</div>
         ${onlineHTML(s)}</div>`
-    : `<p class="mqq"><span>${mt().of(mq.i+1,n)}</span>${Q.q}</p><div class="opts">${optHTML}</div>${fb}
+    : `<p class="mqq"><span class="mql">${mt().of(mq.i+1,n)}</span><span class="mqt">${Q.q}</span></p><div class="opts">${optHTML}</div>${fb}
        ${mq.pick!==null?`<div class="actions"><button class="btn primary" id="mqgo">${last?mt().done(mq.score,n)+" →":mt().next}<span class="kbd" style="color:inherit">↵</span></button></div>`:""}`;
   main.innerHTML = modeBar() + `<section class="quiz mcq">
     <div class="gallery">
@@ -840,7 +841,7 @@ function drillHTML(){
       <figcaption><span class="let">${LET[j]}</span>${shown?`<b>${tx(s.name)}</b>${c.done?`<span class="pk">${tx(s.keys).join(" · ")}</span>`:""}`:""}</figcaption>
       <div class="figact"><button class="btn" data-lbsrc="${imgAt(s,m)}">${pt().enl}</button>${c.done?zoomA(s,true):""}</div></figure>`; }).join("");
   const fb = c.last ? `<p class="fb ${c.last.ok?"ok":"no"}"><b>${c.last.ok?pt().right:pt().wrong(c.last.l)}</b></p>` : "";
-  const prompt = c.done ? "" : `<p class="mqq"><span>${c.k+1} / ${c.asks.length}</span><span class="pdq">${pt().which(tx(byId[c.asks[c.k]].name))} <i class="kbd">1–${c.order.length}</i></span></p>`;
+  const prompt = c.done ? "" : `<p class="mqq"><span class="mql">${c.k+1} / ${c.asks.length}</span><span class="pdq">${pt().which(tx(byId[c.asks[c.k]].name))} <i class="kbd">1–${c.order.length}</i></span></p>`;
   const all = c.done && c.picks.every(x=>x.ok);
   const nextBtn = id => `<button class="btn primary" id="${id}">${pt().next}<span class="kbd" style="color:inherit">↵</span></button>`;
   const doneTop = c.done ? `<div class="pddone" id="pddone"><p class="fb ${all?"ok":"no"}"><b>${tx(p.t)}</b> ${all?pt().allOk:pt().someWrong}</p>${nextBtn("pdnext")}</div>` : "";
@@ -976,11 +977,27 @@ document.querySelectorAll("[data-dz]").forEach(b=>b.onclick=()=>{
 
 // Tilbage fra et zoom-snit: #<id> = kortet i atlasset, #quiz-<id>[-shown] = blindtesten med samme snit
 // Zoom-sider åbnes i samme vindue (så en installeret app ikke sender dig ud i browseren). Gem tilstanden først.
-document.addEventListener("click", e=>{ const a=e.target.closest && e.target.closest("a[data-nav]"); if(!a) return;
-  store("pato-resume", {at:Date.now(), view, org, p1only, q, qMode, qDeck, qDeckKey, qSession, qChecks, qImg,
+const snap = () => ({at:Date.now(), view, org, p1only, q, qMode, qDeck, qDeckKey, qSession, qChecks, qImg, qShown,
     qCur: qCur&&qCur.id, qHist, mqSession, mq: mq ? {...mq, s:mq.s.id} : null,
-    pairMode, pairMag, pd, adhoc, hideNames, sy: scrollY}); }, true);
+    pairMode, pairMag, pd, adhoc, hideNames, sy: scrollY});
+document.addEventListener("click", e=>{ const a=e.target.closest && e.target.closest("a[data-nav]"); if(!a) return;
+  store("pato-resume", snap()); }, true);
+// Refresh: keep the same tab, state and scroll position (this browser tab only). The browser's own scroll
+// restoration is off, because the page is rebuilt by script and would otherwise land at a random spot.
+try{ history.scrollRestoration = "manual"; }catch(e){}
+addEventListener("pagehide", ()=>{ try{ sessionStorage.setItem("pato-reload", JSON.stringify(snap())); }catch(e){} });
 (()=>{ const hh=decodeURIComponent((location.hash||"").slice(1));
+  let rl=null; try{ rl=JSON.parse(sessionStorage.getItem("pato-reload")); sessionStorage.removeItem("pato-reload"); }catch(e){}
+  const isReload = (()=>{ try{ return performance.getEntriesByType("navigation")[0].type==="reload"; }catch(e){ return false; } })();
+  if(rl && isReload && Date.now()-rl.at < 6*3600e3){ const r=rl;
+    view=r.view||"atlas"; org=r.org??org; p1only=!!r.p1only; q=r.q||""; qMode=r.qMode||qMode; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||"";
+    qSession=r.qSession||qSession; mqSession=r.mqSession||mqSession; qHist=r.qHist||[]; qChecks=r.qChecks||[]; qImg=r.qImg||0; qShown=!!r.qShown;
+    qCur=(r.qCur&&byId[r.qCur])||null; mq=(r.mq&&byId[r.mq.s]) ? {...r.mq, s:byId[r.mq.s]} : null;
+    pairMode=r.pairMode||"browse"; pairMag=r.pairMag||{}; pd=r.pd||null; adhoc=r.adhoc||null; hideNames=!!r.hideNames;
+    const si=document.getElementById("search"); if(si) si.value=q;
+    const pb=document.getElementById("p1only"); if(pb) pb.setAttribute("aria-pressed",p1only);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,r.sy||0)));
+    return; }
   if(hh==="markers"){ view="markers"; return; }
   if(hh==="progress"){ view="progress"; return; }
   const r=store("pato-resume"); try{ localStorage.removeItem("pato-resume"); }catch(e){}
