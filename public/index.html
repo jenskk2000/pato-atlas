@@ -292,6 +292,17 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
 .testing .step:not(.open) .stepq{color:var(--ink); font-size:14px; text-transform:none; letter-spacing:0; cursor:pointer}
 .testing .step:not(.open) .stepq::after{content:"  Show answer"; color:var(--link); font-weight:500}
 .testing .card .say,.testing .card .keys{filter:blur(6px); cursor:pointer} .testing .card .shown .say,.testing .card .shown .keys{filter:none}
+.testing .card .tips{display:none} .testing .card .shown .tips{display:grid}
+.tips{display:grid; gap:6px; font-size:14px}
+.tips .q{margin:0; font-style:italic}
+.tips .q::before{content:"“"} .tips .q::after{content:"”"}
+.tips .dont{margin:0; padding:8px 12px; border-radius:8px; background:var(--warn-bg); color:var(--warn-ink)}
+.tips .dont>b{font-style:normal; margin-right:4px}
+.tips details{border-radius:8px; background:var(--lec-bg); padding:8px 12px}
+.tips summary{cursor:pointer; color:var(--lec); font-weight:600}
+.tips ul{margin:6px 0 0; padding-left:18px; display:grid; gap:6px}
+.tsl{font-style:normal; white-space:nowrap; font-size:12.5px; color:var(--link); margin-left:6px; text-decoration:none; font-weight:600}
+.tsl:hover{text-decoration:underline}
 .mx{display:grid; gap:18px} .mxs{display:grid; gap:10px} .mx .lead{color:var(--muted); margin:0; max-width:75ch}
 .three{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
 .three a{display:block; background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:12px 14px; color:var(--ink); text-decoration:none; cursor:pointer}
@@ -426,6 +437,7 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
 
 <script src="data.js"></script>
 <script src="lec.js"></script>
+<script src="tips.js"></script>
 <script src="mk.js"></script>
 <script src="qb.js"></script>
 <script src="mx.js"></script>
@@ -569,6 +581,21 @@ function statusButtons(s){
   return `<button class="btn ok" data-st="ok" data-id="${s.id}" aria-pressed="${status[s.id]==="ok"}">${t().okB}</button>
           <button class="btn again" data-st="again" data-id="${s.id}" aria-pressed="${status[s.id]==="again"}">${t().againB}</button>`;
 }
+// The lecturer's exact words about the exam for this slide (tips.js), each with a link that plays the lecture
+// from that moment: in the zoom page's clip player when the slide has one, otherwise on Panopto.
+function tipLink(s,t){ const c=LECT[s.id]; if(!c) return "";
+  const inPage = c.c && hasDZ(s);
+  if(!inPage && !c.id) return "";
+  const href = inPage ? dzUrl(s,true,"a")+"-t"+t : `https://uio.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=${c.id}&start=${t}`;
+  return `<a class="tsl" href="${href}" ${inPage?'target="_top" data-nav':'target="_blank" rel="noopener"'} title="Hear him say it (${c.n} ${fmtT(t)})">▶ ${c.n} ${fmtT(t)}</a>`; }
+function tipsHTML(s){
+  const a = (window.TIPS||{})[s.id]; if(!a||!a.length) return "";
+  const dont = a.filter(x=>x.k==="dont"), ex = a.filter(x=>x.k!=="dont");
+  return `<div class="tips">
+    ${dont.map(x=>`<p class="dont"><b>Don't say it wrong:</b> <span class="q">${x.q}</span>${tipLink(s,x.t)}</p>`).join("")}
+    ${ex.length?`<details><summary>His words on the exam (${ex.length})</summary><ul>${ex.map(x=>`<li><span class="q">${x.q}</span>${tipLink(s,x.t)}</li>`).join("")}</ul></details>`:""}
+  </div>`;
+}
 function cardHTML(s){
   return `<article class="card ${status[s.id]||""}" id="${s.id}">
    <div class="gallery" data-gal="${s.id}">${galleryHTML(s,"orig")}</div>
@@ -577,6 +604,7 @@ function cardHTML(s){
      <div class="tags"><span class="tag ${s.p===1?"p1":""}">${s.p===1?t().p1t:t().p2t}</span><span class="tag">${s.main?t().mainT:t().trainT}</span><span class="tag">${ORG[s.org][L]}</span></div>
      <div class="meta">${LEC[s.id]?`Lecturer's walkthrough ${LEC[s.id].ts}`:""}</div>
      ${cardTopHTML(s)}
+     ${tipsHTML(s)}
      <div class="actions">${hasDZ(s)?`<a class="btn zoom" href="${dzUrl(s,true)}" target="_top" data-nav>${t().zoom}</a>`:""}${lectBtn(s,"a")}</div>
      ${onlineHTML(s)}
    </div>
