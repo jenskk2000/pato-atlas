@@ -86,23 +86,29 @@ window.MXU = {PCLS, PTXT, slug};
 window.renderMarkers = (focus) => {
   if(focus && window.mxq) window.mxq.mode = "overview";
   if(window.mxq && window.mxq.mode==="quiz"){ renderMxQuiz(); return; }
-  const row = m => `<div class="mrow" id="mk-${slug(m.k)}" data-txt="${(m.k+" "+m.u.map(u=>tx(byId[u[0]].name)).join(" ")).toLowerCase()}"><div class="k">${m.k}</div><div><p class="h">${m.hvad}</p>
-    <div class="mslides">${m.u.map(u=>slideLink(u[0], `${tx(byId[u[0]].name)}${PTXT[u[1]]?` <small>${PTXT[u[1]]}</small>`:""}`, "mkc "+PCLS[u[1]]) + (u[2]?`<span class="note">${u[2]}</span>`:"")).join("")}</div></div></div>`;
+  // Organ / priority / search filter from the top bar: show only markers (and slide chips) for the filtered slides.
+  const ids = new Set(filtered().map(s=>s.id)), on = ids.size < S.length;
+  const uOf = m => on ? m.u.filter(u=>ids.has(u[0])) : m.u;
+  const subM = sg => sg.m.filter(m=>uOf(m).length), nMk = MXG.reduce((a,g)=>a+g.sub.reduce((b,sg)=>b+subM(sg).length,0),0);
+  const row = m => `<div class="mrow" id="mk-${slug(m.k)}" data-txt="${(m.k+" "+uOf(m).map(u=>tx(byId[u[0]].name)).join(" ")).toLowerCase()}"><div class="k">${m.k}</div><div><p class="h">${m.hvad}</p>
+    <div class="mslides">${uOf(m).map(u=>slideLink(u[0], `${tx(byId[u[0]].name)}${PTXT[u[1]]?` <small>${PTXT[u[1]]}</small>`:""}`, "mkc "+PCLS[u[1]]) + (u[2]?`<span class="note">${u[2]}</span>`:"")).join("")}</div></div></div>`;
   main.innerHTML = `<div class="mx">${window.mxBar?mxBar():""}
     <section class="mxs"><h2>Three questions markers answer</h2>
       <p class="lead">At the station they ask about IHC and genetics. It is easier to remember if each marker belongs to one of three questions.</p>
       <div class="three">${MXG.map((g,i)=>`<a data-grp="${g.id}"><b>${i+1}. ${g.t}</b><span>${g.d.replace(/<[^>]+>/g,"")}</span></a>`).join("")}</div></section>
     <section class="mxs"><h2>Where the mix-ups happen</h2><div class="contr">${MXC.map(c=>`<div><b>${c.t}</b>${c.x}</div>`).join("")}</div></section>
     <div class="msearch"><input id="mq" type="search" placeholder="Search a marker or slide, e.g. p53 or mole" autocomplete="off"><span class="note" id="mcount"></span></div>
-    ${MXG.map((g,i)=>`<section class="grp" id="g-${g.id}"><h2>${i+1}. ${g.t}</h2><p>${g.d}</p>
-      ${g.sub.map(sg=>`<div class="sub"><h4>${sg.t}</h4>${sg.m.map(row).join("")}</div>`).join("")}</section>`).join("")}
+    ${on ? `<p class="note">Filter on: ${nMk} markers for the ${ids.size} slides chosen above. Choose “All” to see every marker.</p>` : ""}
+    ${on && !nMk ? `<p class="empty">No markers for these slides.</p>` : ""}
+    ${MXG.filter(g=>g.sub.some(sg=>subM(sg).length)).map((g,i)=>`<section class="grp" id="g-${g.id}"><h2>${MXG.indexOf(g)+1}. ${g.t}</h2><p>${g.d}</p>
+      ${g.sub.filter(sg=>subM(sg).length).map(sg=>`<div class="sub"><h4>${sg.t}</h4>${subM(sg).map(row).join("")}</div>`).join("")}</section>`).join("")}
     <p class="note">Which slides and results: the lecturer's marker list 2026 and the lectures. The explanations of what each marker is come from textbook knowledge.</p></div>`;
   const inp = document.getElementById("mq");
   inp.oninput = () => { const v=inp.value.trim().toLowerCase(); let n=0;
     main.querySelectorAll(".mrow").forEach(r=>{ const ok=!v||r.dataset.txt.includes(v); r.hidden=!ok; if(ok) n++; });
     main.querySelectorAll(".sub").forEach(s=>s.hidden=![...s.querySelectorAll(".mrow")].some(r=>!r.hidden));
     document.getElementById("mcount").textContent = v?`${n} markers`:""; };
-  main.querySelectorAll("[data-grp]").forEach(a=>a.onclick=()=>document.getElementById("g-"+a.dataset.grp).scrollIntoView({behavior:"smooth"}));
+  main.querySelectorAll("[data-grp]").forEach(a=>a.onclick=()=>document.getElementById("g-"+a.dataset.grp)?.scrollIntoView({behavior:"smooth"}));
   if(window.mxWire) mxWire();
   if(focus){ const r=document.getElementById("mk-"+focus); if(r){ r.classList.add("hl"); requestAnimationFrame(()=>r.scrollIntoView({block:"center"})); } }
 };

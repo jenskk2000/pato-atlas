@@ -71,7 +71,7 @@ function make(it){
     return {q, opts: shuffle([{t:m.k, ok:true}, ...dis.map(o=>({t:o.k, ok:false}))]), m, sid:it.sid};
   }
   if(it.kind==="B"){
-    const good = m.u.filter(u => m.g==="lineage" ? u[1]==="+" : m.g==="pathway" ? u[1]==="mut" : true);
+    const good0 = goodU(m), goodF = F ? good0.filter(u=>F.has(u[0])) : good0, good = goodF.length ? goodF : good0;
     const pick = good[Math.floor(Math.random()*good.length)][0], used = new Set(m.u.map(u=>u[0]));
     const sibS = shuffle([...new Set(M.filter(o=>o.sub===m.sub && o.k!==m.k && !clash(m,o)).flatMap(o=>o.u.map(u=>u[0])))].filter(s=>!used.has(s)));
     const org = window.S.find(s=>s.id===pick).org;
@@ -100,11 +100,17 @@ function make(it){
 const MK = "pato-mxmode";
 let mode = "overview"; try{ mode = JSON.parse(localStorage.getItem(MK)) || "overview"; }catch(e){}
 let filt = "all", R = null; // round: {items, qs, i, pick, score, miss}
+// Slides allowed by the top-bar filter (organ chips, priority 1, search); null = all slides.
+let F = null;
+const goodU = m => m.u.filter(u => m.g==="lineage" ? u[1]==="+" : m.g==="pathway" ? u[1]==="mut" : true);
+const fKey = () => { const f = window.filtered ? window.filtered() : window.S; return f.length < window.S.length ? f.map(s=>s.id).join(",") : ""; };
+const inF = it => !F || (it.sid ? F.has(it.sid) : (it.kind==="B" ? goodU(it.m) : it.m.u).some(u=>F.has(u[0])));
 const N = 10;
 function weight(it){ const s = P.mx[it.key]; let w = !s ? 2 : s.last===0 ? 6 : (s.r/(s.r+s.w) < .7 ? 2.5 : .6);
   if(s && Date.now()-s.t < 8*60e3) w *= .25; return w; }
 function newRound(){
-  build(); const pool = BANK.filter(it => filt==="all" || it.g===filt);
+  build(); const key = fKey(); F = key ? new Set(key.split(",")) : null;
+  const pool = BANK.filter(it => (filt==="all" || it.g===filt) && inF(it));
   const items = []; const bag = pool.map(it=>({it, w:weight(it)}));
   while(items.length < Math.min(N, bag.length)){
     const tot = bag.reduce((a,b)=>a+b.w,0); let r = Math.random()*tot, j = 0;
@@ -112,7 +118,7 @@ function newRound(){
     const it = bag.splice(j,1)[0].it;
     if(items.some(x=>x.m.k===it.m.k && x.kind===it.kind && bag.length > N)) continue; // vary the round
     items.push(it); }
-  R = {items, qs: items.map(make), i:0, pick:null, score:0, miss:[]};
+  R = {items, qs: items.map(make), i:0, pick:null, score:0, miss:[], key};
 }
 const main = () => document.getElementById("main");
 const U = () => window.MXU;
@@ -132,10 +138,10 @@ function explain(Q){
     <p class="note"><a data-mk="${m.s}">Open ${m.k} in the overview</a></p></div>`;
 }
 window.renderMxQuiz = () => {
-  if(!R) newRound();
+  if(!R || R.key!==fKey()) newRound();
   const el = main(), n = R.qs.length;
   const filters = `<div class="mxfilt">${[["all","All"],...Object.entries(GRP)].map(([k,l])=>`<button class="chip" data-mxf="${k}" aria-pressed="${filt===k}">${l}</button>`).join("")}</div>`;
-  if(!n){ el.innerHTML = `<div class="mx">${mxBar()}${filters}<p class="empty">No questions.</p></div>`; wire(); return; }
+  if(!n){ el.innerHTML = `<div class="mx">${mxBar()}${filters}<p class="empty">No questions${F ? " for the slides chosen in the filter" : ""}.</p></div>`; wire(); return; }
   if(R.i >= n){ // summary
     const weak = weakMarkers(6);
     el.innerHTML = `<div class="mx">${mxBar()}${filters}<section class="mxq mxsum">
