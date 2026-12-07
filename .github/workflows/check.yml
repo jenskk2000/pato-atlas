@@ -1,0 +1,31 @@
+# Checks the site before it reaches students.
+# Runs on every push and pull request. It does not stop Cloudflare's own
+# deploy on push to main; it shows a red cross on the commit if something is broken.
+name: Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: JS syntax (public/ and src/worker.js)
+        run: node --no-warnings --experimental-vm-modules scripts/check-syntax.mjs
+
+      - name: Wrangler deploy dry run (bundles the Worker, reads wrangler.jsonc and public/)
+        run: npx --yes wrangler@4 deploy --dry-run --outdir "$RUNNER_TEMP/wrangler-dist"
+        env:
+          WRANGLER_SEND_METRICS: "false"
