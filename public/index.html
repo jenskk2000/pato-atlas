@@ -982,21 +982,39 @@ const snap = () => ({at:Date.now(), view, org, p1only, q, qMode, qDeck, qDeckKey
     pairMode, pairMag, pd, adhoc, hideNames, sy: scrollY});
 document.addEventListener("click", e=>{ const a=e.target.closest && e.target.closest("a[data-nav]"); if(!a) return;
   store("pato-resume", snap()); }, true);
-// Refresh: keep the same tab, state and scroll position (this browser tab only). The browser's own scroll
-// restoration is off, because the page is rebuilt by script and would otherwise land at a random spot.
+// Browser history: every tab switch or internal jump becomes its own history entry holding the whole state
+// (tab, filter, quiz state, scroll position), so Back/Forward and refresh return to exactly that place.
+// The browser's own scroll restoration is off, because the page is rebuilt by script.
 try{ history.scrollRestoration = "manual"; }catch(e){}
-addEventListener("pagehide", ()=>{ try{ sessionStorage.setItem("pato-reload", JSON.stringify(snap())); }catch(e){} });
+function applyState(r){
+  view=r.view||"atlas"; org=r.org??org; p1only=!!r.p1only; q=r.q||""; qMode=r.qMode||qMode; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||"";
+  qSession=r.qSession||qSession; mqSession=r.mqSession||mqSession; qHist=r.qHist||[]; qChecks=r.qChecks||[]; qImg=r.qImg||0; qShown=!!r.qShown;
+  qCur=(r.qCur&&byId[r.qCur])||null; mq=(r.mq&&byId[r.mq.s]) ? {...r.mq, s:byId[r.mq.s]} : null;
+  pairMode=r.pairMode||"browse"; pairMag=r.pairMag||{}; pd=r.pd||null; adhoc=r.adhoc||null; hideNames=!!r.hideNames;
+  if(window.mxq && r.mxMode) window.mxq.mode=r.mxMode;
+  const si=document.getElementById("search"); if(si) si.value=q;
+  const pb=document.getElementById("p1only"); if(pb) pb.setAttribute("aria-pressed",p1only);
+}
+const hsnap = () => ({...snap(), mxMode: window.mxq ? window.mxq.mode : null});
+const keep = () => { try{ history.replaceState(hsnap(), ""); }catch(e){} };
+const navKey = () => [view, window.mxq && window.mxq.mode, pairMode, view==="pairs" ? JSON.stringify(pd||null) : ""].join("|");
+// Capture on window: runs before every other click handler, so the entry we leave is saved as it was.
+addEventListener("click", e=>{
+  const jump = e.target.closest && e.target.closest("[data-s],[data-mk],[data-pair],[data-goto]");
+  const k0 = navKey(); keep();
+  setTimeout(()=>{ if(jump || navKey()!==k0){ try{ history.pushState(hsnap(), ""); }catch(e){} } }, 0);
+}, true);
+let keepT = 0; addEventListener("scroll", ()=>{ clearTimeout(keepT); keepT = setTimeout(keep, 250); }, {passive:true});
+addEventListener("popstate", e=>{ const r=e.state; if(!r || !r.view) return;
+  applyState(r); chrome(); render(); requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,r.sy||0))); });
+addEventListener("pagehide", ()=>{ keep(); try{ sessionStorage.setItem("pato-reload", JSON.stringify(hsnap())); }catch(e){} });
 (()=>{ const hh=decodeURIComponent((location.hash||"").slice(1));
   let rl=null; try{ rl=JSON.parse(sessionStorage.getItem("pato-reload")); sessionStorage.removeItem("pato-reload"); }catch(e){}
-  const isReload = (()=>{ try{ return performance.getEntriesByType("navigation")[0].type==="reload"; }catch(e){ return false; } })();
-  if(rl && isReload && Date.now()-rl.at < 6*3600e3){ const r=rl;
-    view=r.view||"atlas"; org=r.org??org; p1only=!!r.p1only; q=r.q||""; qMode=r.qMode||qMode; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||"";
-    qSession=r.qSession||qSession; mqSession=r.mqSession||mqSession; qHist=r.qHist||[]; qChecks=r.qChecks||[]; qImg=r.qImg||0; qShown=!!r.qShown;
-    qCur=(r.qCur&&byId[r.qCur])||null; mq=(r.mq&&byId[r.mq.s]) ? {...r.mq, s:byId[r.mq.s]} : null;
-    pairMode=r.pairMode||"browse"; pairMag=r.pairMag||{}; pd=r.pd||null; adhoc=r.adhoc||null; hideNames=!!r.hideNames;
-    const si=document.getElementById("search"); if(si) si.value=q;
-    const pb=document.getElementById("p1only"); if(pb) pb.setAttribute("aria-pressed",p1only);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,r.sy||0)));
+  const nt = (()=>{ try{ return performance.getEntriesByType("navigation")[0].type; }catch(e){ return ""; } })();
+  const hs = history.state && history.state.view ? history.state : null;
+  const hr = (nt==="reload" || nt==="back_forward") ? (hs || (nt==="reload" ? rl : null)) : null;
+  if(hr && Date.now()-hr.at < 6*3600e3){ applyState(hr); try{ localStorage.removeItem("pato-resume"); }catch(e){}
+    requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,hr.sy||0)));
     return; }
   if(hh==="markers"){ view="markers"; return; }
   if(hh==="progress"){ view="progress"; return; }
@@ -1013,7 +1031,7 @@ addEventListener("pagehide", ()=>{ try{ sessionStorage.setItem("pato-reload", JS
     return; }
   if(byId[hh]) requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById(hh)?.scrollIntoView()));
 })();
-chrome(); render();
+chrome(); render(); keep();
 </script>
 </body>
 </html>
