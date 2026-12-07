@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Pathology atlas MED5600 v2</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 /* Layout: én kolonne af brede kort (snit venstre, noter højre), neutral grafit-palet; farve kun til links og betydning (kan / øv igen / forkert). */
 :root{
@@ -409,13 +408,13 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
       <button role="tab" id="tab-quiz" data-view="quiz"></button>
       <button role="tab" id="tab-pairs" data-view="pairs"></button>
       <button role="tab" id="tab-markers" data-view="markers"></button>
-      <button role="tab" id="tab-progress" data-view="progress" hidden></button>
+      <button role="tab" id="tab-progress" data-view="progress"></button>
     </div>
     <div class="chips" id="chips"></div>
     <button class="chip" id="p1only" aria-pressed="false"></button>
     <input id="search" type="search" autocomplete="off">
     <span class="spacer"></span>
-    <span class="progress" id="progress" hidden></span>
+    <span class="progress" id="progress"></span>
   </div>
 </div>
 
@@ -505,11 +504,7 @@ function updateProgress(){
   const ok = S.filter(s=>status[s.id]==="ok").length, ag = S.filter(s=>status[s.id]==="again").length;
   document.getElementById("progress").textContent = t().prog(ok,ag,S.length);
 }
-// My progress is hidden for now (tab and counter carry the hidden attribute); the code and the stored answers stay.
-// To bring it back: set SHOW_PROGRESS = true and remove "hidden" from #tab-progress and #progress.
-const SHOW_PROGRESS = false;
 function chrome(){
-  if(view==="progress" && !SHOW_PROGRESS) view="atlas";
   document.documentElement.lang = L;
   document.getElementById("title").textContent = t().title;
   document.getElementById("intro").textContent = t().intro;
@@ -881,7 +876,7 @@ function renderPairs(){
   main.querySelectorAll("[data-goto]").forEach(a=>a.onclick=e=>{ e.preventDefault(); setView("atlas"); requestAnimationFrame(()=>document.getElementById(a.dataset.goto)?.scrollIntoView()); });
 }
 
-function render(){ if(view==="progress" && !SHOW_PROGRESS) view="atlas"; document.body.classList.toggle("v-progress", view==="progress"); main.classList.toggle("testing", view==="atlas" && !!window.testing); if(view==="atlas") renderAtlas(); else if(view==="quiz") renderQuiz(false); else if(view==="markers") renderMarkers(); else if(view==="progress") renderProgress(); else renderPairs(); }
+function render(){ document.body.classList.toggle("v-progress", view==="progress"); main.classList.toggle("testing", view==="atlas" && !!window.testing); if(view==="atlas") renderAtlas(); else if(view==="quiz") renderQuiz(false); else if(view==="markers") renderMarkers(); else if(view==="progress") renderProgress(); else renderPairs(); }
 function setView(v){ view=v; chrome(); render(); window.scrollTo(0,0); }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setView(b.dataset.view));
 (() => { // topbar: gem ved scroll ned, vis ved scroll op eller via knappen
