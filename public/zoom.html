@@ -12,7 +12,7 @@ html,body{margin:0;height:100%;font-family:"Inter",system-ui,-apple-system,"Sego
 .bar b{font-weight:600;font-size:15px;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar button{background:#26292e;color:#fff;border:1px solid #3a3e45;border-radius:6px;padding:6px 11px;font:inherit;font-size:14px;cursor:pointer}
 .bar button:hover{background:#33373d}
-#v{position:fixed;top:48px;left:0;right:0;bottom:0;background:#fff}
+#v{position:fixed;left:0;right:0;bottom:0;background:#fff}
 .info{position:fixed;left:10px;bottom:10px;background:rgba(21,23,26,.82);color:#fff;font-size:12px;padding:5px 9px;border-radius:4px;z-index:5;pointer-events:none}
 @media (max-width:560px){.bar button{padding:6px 8px;font-size:13px}.hide-s{display:none}}
 .bar a.back{color:#fff;text-decoration:none;background:#26292e;border:1px solid #3a3e45;border-radius:6px;padding:6px 11px;font-size:14px;white-space:nowrap}.bar a.back:hover{background:#33373d}
@@ -22,13 +22,32 @@ html,body{margin:0;height:100%;font-family:"Inter",system-ui,-apple-system,"Sego
 .cliph b{font-weight:600;margin-right:auto}.cliph button{background:#26292e;color:#fff;border:1px solid #3a3e45;border-radius:4px;padding:3px 8px;cursor:pointer;font:inherit;font-size:12px}
 .clip.big{width:min(96vw,1200px)}
 @media (max-width:560px){.clip{width:calc(100vw - 20px)}.clip.big{width:calc(100vw - 20px)}}
+/* Phones: buttons never wrap their text, are big enough for a thumb, and the bar gets two rows in portrait */
+.bar button,.bar a.back{white-space:nowrap;touch-action:manipulation}.bar a.back{display:inline-flex;align-items:center;box-sizing:border-box}
+.cliph{flex-wrap:nowrap}.cliph b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cliph span{white-space:nowrap}
+.cliph button{touch-action:manipulation;flex:none}
+.brk{display:none}
+#v{top:var(--bh,48px)}
+@media (pointer:coarse){.cliph{padding:6px}.cliph button{min-width:34px;min-height:32px;font-size:13px}.bar button,.bar a.back{min-height:36px}}
+@media (max-width:560px){
+  :root{--bh:96px}
+  .bar{height:var(--bh);flex-wrap:wrap;align-content:center;row-gap:6px;padding-top:6px;padding-bottom:6px}
+  .bar b{flex:1 1 0;min-width:0}
+  .brk{display:block;flex-basis:100%;height:0}
+  .bar .row2{flex:1 1 0}
+  .bar .row2.pm{flex:0 0 44px}
+  .clip{bottom:34px;left:6px}.clip,.clip.big{width:calc(100vw - 12px)}
+  .clip video{max-height:42vh}
+  .info{left:6px;bottom:6px;font-size:11px}
+}
+@media (max-height:500px){.clip{width:min(52vw,620px)}.clip video{max-height:calc(100vh - 140px)}.clip.big{width:min(70vw,1200px)}}
 </style>
 </head>
 <body>
 <div class="bar"><a id="back" class="back" href="./">← Atlas</a><b id="t"></b>
-  <button id="clipbtn" hidden></button><button id="name"></button>
-  <button data-a="in" aria-label="Zoom in">+</button><button data-a="out" aria-label="Zoom out">−</button>
-  <button data-a="home" id="home"></button><button data-a="full" id="full" class="hide-s"></button>
+  <button id="clipbtn" hidden></button><span class="brk"></span><button id="name" class="row2"></button>
+  <button data-a="in" class="row2 pm" aria-label="Zoom in">+</button><button data-a="out" class="row2 pm" aria-label="Zoom out">−</button>
+  <button data-a="home" id="home" class="row2"></button><button data-a="full" id="full" class="hide-s"></button>
 </div>
 <div id="v"><div id="osd" style="width:100%;height:100%"></div></div>
 <div id="clip" class="clip" hidden><div class="cliph"><b id="clipt"></b><span id="clipn"></span>
@@ -47,7 +66,7 @@ const SL = (window.S||[]).find(s=>s.id===ID);
 const M = (window.ZOOM||{})[ID];
 const CLIP = (window.CLIPS||{})[ID];
 const T = {unk:"Unknown slide – describe it yourself", show:"Show diagnosis", hide:"Hide diagnosis", home:"Whole slide", full:"Full screen",
-  info:"Drag to move · scroll/pinch to zoom · double-click zooms in", load:"Loading …", fail:"The image could not be loaded"};
+  info: matchMedia("(pointer:coarse)").matches ? "Drag to move · pinch to zoom · double-tap zooms in" : "Drag to move · scroll/pinch to zoom · double-click zooms in", load:"Loading …", fail:"The image could not be loaded"};
 let named = h.includes("navn") || h.includes("name");
 const nm = SL ? (typeof SL.name==="object" ? SL.name.en : SL.name) : ID;
 function title(){ document.getElementById("t").textContent = named ? nm : T.unk;
@@ -57,6 +76,8 @@ title();
 document.getElementById("name").onclick = ()=>{ named=!named; title(); };
 document.getElementById("home").textContent = T.home;
 document.getElementById("full").textContent = T.full;
+// iPhone Safari has no page full screen: hide the button there instead of showing one that does nothing.
+if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.getElementById("full").hidden = true;
 { const bk=document.getElementById("back");
   bk.href = "./" + (ref[0]==="q" ? "#quiz-"+ID+(named?"-shown":"") : ref[0]==="a" ? "#"+ID : "");
   bk.onclick = e=>{ if(ref[0]==="q") bk.href = "./#quiz-"+ID+(named?"-shown":""); };
