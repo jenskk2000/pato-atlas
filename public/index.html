@@ -406,6 +406,63 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
 .fold > summary:hover h2{color:var(--link)}
 .fold > :not(summary){margin:0 16px 14px !important}
 .fold .tocin{display:grid; gap:8px}
+
+/* ---- phones and tablets: one column, touch-sized controls, compact sticky menu ---- */
+.introMore{display:none}
+@media (max-width:820px){
+  header.top{padding:14px 12px 6px}
+  header.top h1{font-size:22px}
+  #intro{font-size:14px}
+  .bar{position:sticky}
+  .bar-inner{padding:8px 12px; gap:6px 8px}
+  .tabs{width:100%; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+  .tabs button{flex:1 0 auto; white-space:nowrap; padding:7px 11px}
+  .chips{scrollbar-width:none; flex:1 1 100%}
+  #p1only{white-space:nowrap}
+  #search{flex:1 1 140px; width:auto; min-width:0}
+  .spacer{display:none}
+  main{padding:12px; gap:12px}
+  .card{grid-template-columns:1fr; scroll-margin-top:12px}
+  .grp,.mrow{scroll-margin-top:12px}
+  .card .body{padding:14px 14px}
+  .head h3{font-size:19px}
+  .gtabs ~ .zoomtag{top:calc(var(--gtabs-h, 40px) + 6px)}
+  .quiz .q,.mxq,.grp,.pair{padding:14px 12px}
+  .qnav .ctr{order:-1; flex:1 1 100%; text-align:left}
+  .lec{padding:12px}
+  .template,.exambox{padding:14px 12px}
+  .exambox ul{grid-template-columns:1fr}
+  .pair figure img{height:200px}
+}
+@media (max-width:560px){
+  #intro{display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden}
+  #intro.open{display:block}
+  .introMore{display:inline; justify-self:start; border:0; background:none; padding:4px 0; color:var(--link); font-size:14px; font-weight:500}
+  .progress{display:none}
+  .tiles{gap:8px} .tile{padding:10px 12px} .tile b{font-size:26px}
+  .toc .grp b{min-width:0; flex-basis:100%}
+  .mk div{grid-template-columns:5.5em 1fr}
+  .lb{padding:0}
+}
+/* touch screens: no keyboard hints, and every control at least ~40px tall */
+@media (hover:none) and (pointer:coarse){
+  .kbd{display:none}
+  button,a,summary{touch-action:manipulation}
+  .tabs button,.chip,.btn,.qmode button,.gtabs button,.flag{min-height:40px}
+  .btn{display:inline-flex; align-items:center; justify-content:center; padding:8px 14px}
+  .btn.sm{min-height:38px; padding:6px 12px; font-size:13px}
+  .chip{padding:6px 12px; font-size:14px}
+  .toc a,.pchip{padding:7px 11px; font-size:14px}
+  .mkc{padding:6px 10px; min-height:34px}
+  .opt{padding:12px 14px; min-height:48px}
+  .lb button{padding:10px 16px; font-size:15px}
+  .thumbs img{height:70px; width:92px}
+  .gl{text-underline-offset:4px}
+  .fold > summary{min-height:52px}
+  .tsl{display:inline-block; padding:8px 6px; margin:-8px 0 -8px 2px}
+  .tips summary{padding:6px 0}
+}
 </style>
 </head>
 <body>
@@ -414,6 +471,7 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
     <h1 id="title"></h1>
   </div>
   <p id="intro"></p>
+  <button class="introMore" id="introMore" aria-controls="intro" aria-expanded="false">Read more</button>
 </header>
 
 <button class="barpull" id="barpull" aria-controls="bar"></button>
@@ -528,9 +586,13 @@ function chrome(){
   document.documentElement.lang = L;
   document.getElementById("title").textContent = t().title;
   document.getElementById("intro").textContent = t().intro;
+  { const im=document.getElementById("introMore"), ip=document.getElementById("intro");
+    im.onclick=()=>{ const o=ip.classList.toggle("open"); im.setAttribute("aria-expanded",o); im.textContent=o?"Show less":"Read more"; }; }
   document.getElementById("foot").textContent = t().foot;
   document.getElementById("lbclose").textContent = t().close;
   ["atlas","quiz","pairs","markers","progress"].forEach(v=>{ const b=document.getElementById("tab-"+v); b.textContent=t()[v]; b.setAttribute("aria-selected", view===v); });
+  { const tb=document.querySelector(".tabs"), sel=document.getElementById("tab-"+view); // narrow screens: keep the active tab visible in the scrolling tab row
+    if(tb && sel && tb.scrollWidth>tb.clientWidth) tb.scrollLeft = sel.offsetLeft - (tb.clientWidth - sel.offsetWidth)/2; }
   document.getElementById("p1only").textContent = t().p1;
   document.getElementById("search").placeholder = t().search;
   const c = document.getElementById("chips");
