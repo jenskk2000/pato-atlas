@@ -78,6 +78,11 @@ main{max-width:1240px; margin:0 auto; padding:16px; display:grid; gap:16px}
 .card{background:var(--surface); border:1px solid var(--line); border-radius:12px; display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); overflow:hidden; scroll-margin-top:80px}
 .card.again{box-shadow:inset 4px 0 0 var(--again)}
 .card.ok{box-shadow:inset 4px 0 0 var(--ok)}
+/* "Difficult" flag: a small toggle in each card's head, saved in this browser (pato-flags) */
+.flag{margin-left:auto; align-self:center; border:1px solid var(--line); background:var(--surface); color:var(--muted); border-radius:999px; padding:3px 10px; font:inherit; font-size:13px; cursor:pointer; white-space:nowrap; min-height:32px}
+.flag:hover{border-color:var(--again); color:var(--ink)}
+.flag[aria-pressed="true"]{border-color:var(--again); background:color-mix(in srgb, var(--again) 14%, var(--surface)); color:var(--ink); font-weight:600}
+.toc a.flagged::after,.pchip.flagged::after{content:" ⚑"; color:var(--again)}
 .gallery{background:#fff; display:flex; flex-direction:column; border-right:1px solid var(--line)}
 .gtabs{display:flex; border-bottom:1px solid var(--line); background:var(--surface)}
 .gtabs button{flex:1; border:0; background:none; padding:8px; font-size:13px; color:var(--muted); border-bottom:2px solid transparent}
@@ -348,7 +353,7 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
 .mxq .mqq{margin:0; font-size:17px; line-height:1.45; display:block}
 .mxq .opts{display:grid; gap:8px}
 .mxq .mqq .mxdesc{display:block; margin-top:8px; font-size:15px; color:var(--muted); font-style:italic; text-transform:none; letter-spacing:0; font-weight:400}
-.v-progress #chips,.v-progress #search,.v-progress #p1only{display:none}
+.v-progress #chips,.v-progress #search,.v-progress #p1only,.v-progress #flagonly{display:none}
 .mxexp{display:grid; gap:8px; padding:10px 12px; border-radius:8px; background:var(--sunk)} .mxexp p{margin:0; font-size:14px}
 .mxexp a[data-mk],.mxsum a[data-mk],.mxexp a[data-s]{cursor:pointer}
 .mxsum h2{font-size:22px} .mxsum h4{margin:4px 0 0; font-size:14px; color:var(--muted)}
@@ -481,6 +486,7 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
     </div>
     <div class="chips" id="chips"></div>
     <button class="chip" id="p1only" aria-pressed="false"></button>
+    <button class="chip" id="flagonly" aria-pressed="false">⚑ Difficult only</button>
     <input id="search" type="search" autocomplete="off">
     <span class="spacer"></span>
     <span class="progress" id="progress"></span>
@@ -558,6 +564,8 @@ function store(k,v){ try{ if(v===undefined) return JSON.parse(localStorage.getIt
 let L = "en"; // English only
 let status = store("pato-status") || {};
 let view = "atlas", org = "alle", p1only = false, q = "", hideNames = false;
+let flags = store("pato-flags") || {}, flagOnly = false; // slides marked "Difficult" by the user
+function toggleFlag(id){ if(flags[id]) delete flags[id]; else flags[id] = Date.now(); store("pato-flags", flags); }
 const t = () => T[L];
 const tx = f => (f && typeof f==="object" && !Array.isArray(f)) ? f[L] : f;
 const main = document.getElementById("main");
@@ -567,7 +575,7 @@ function saveStatus(){ store("pato-status", status); updateProgress(); }
 const orgSet = () => org==="alle" ? null : new Set(String(org).split(",").filter(k=>ORG[k]));
 function filtered(){
   const qq = q.trim().toLowerCase(), os = orgSet();
-  return S.filter(s => (!os||os.has(s.org)) && (!p1only || s.p===1) &&
+  return S.filter(s => (!os||os.has(s.org)) && (!p1only || s.p===1) && (!flagOnly || flags[s.id]) &&
     (!qq || (s.name.da+" "+s.name.en+" "+s.uio).toLowerCase().includes(qq)));
 }
 function updateProgress(){
@@ -643,6 +651,7 @@ function statusButtons(s){
   return `<button class="btn ok" data-st="ok" data-id="${s.id}" aria-pressed="${status[s.id]==="ok"}">${t().okB}</button>
           <button class="btn again" data-st="again" data-id="${s.id}" aria-pressed="${status[s.id]==="again"}">${t().againB}</button>`;
 }
+const flagBtn = s => `<button class="flag" data-flag="${s.id}" aria-pressed="${!!flags[s.id]}" title="Mark this slide as difficult (saved in this browser)">⚑ Difficult</button>`;
 // The lecturer's exact words about the exam for this slide (tips.js), each with a link that plays the lecture
 // from that moment: in the zoom page's clip player when the slide has one, otherwise on Panopto.
 function tipLink(s,t){ const c=LECT[s.id]; if(!c) return "";
@@ -662,7 +671,7 @@ function cardHTML(s){
   return `<article class="card ${status[s.id]||""}" id="${s.id}">
    <div class="gallery" data-gal="${s.id}">${galleryHTML(s,"orig")}</div>
    <div class="body">
-     <div class="head"><h3>${tx(s.name)}</h3></div>
+     <div class="head"><h3>${tx(s.name)}</h3>${flagBtn(s)}</div>
      <div class="tags"><span class="tag ${s.p===1?"p1":""}">${s.p===1?t().p1t:t().p2t}</span><span class="tag">${s.main?t().mainT:t().trainT}</span><span class="tag">${ORG[s.org][L]}</span></div>
      <div class="meta">${LEC[s.id]?`Lecturer's walkthrough ${LEC[s.id].ts}`:""}</div>
      ${cardTopHTML(s)}
@@ -679,10 +688,10 @@ function wireFolds(){ main.querySelectorAll("details[data-fold]").forEach(d=>d.o
 function renderAtlas(){
   const list = filtered();
   let html = `<div class="folds">` + examBox() + `<details class="template fold" data-fold="tpl" ${foldOpen("tpl")}><summary><h2>${t().tplTitle}</h2></summary><ol>${t().tpl.map(x=>`<li>${x}</li>`).join("")}</ol></details>`;
-  if(!list.length){ main.innerHTML = html + `</div>` + legendHTML() + `<p class="empty">${t().none}</p>`; wireFolds(); return; }
+  if(!list.length){ main.innerHTML = html + `</div>` + legendHTML() + `<p class="empty">${flagOnly && !Object.keys(flags).length ? "No slides marked as difficult yet. Tap ⚑ Difficult on a slide to mark it." : t().none}</p>`; wireFolds(); return; }
   html += `<details class="toc fold" data-fold="toc" ${foldOpen("toc")}><summary><h2>${t().toc}</h2></summary><nav class="tocin" aria-label="${t().toc}">` + Object.entries(ORG).map(([k,v])=>{
     const it = list.filter(s=>s.org===k); if(!it.length) return "";
-    return `<div class="grp"><b>${v[L]}</b>${it.map(s=>`<a href="#${s.id}" data-goto="${s.id}" class="${status[s.id]||""}">${tx(s.name)}</a>`).join("")}</div>`;
+    return `<div class="grp"><b>${v[L]}</b>${it.map(s=>`<a href="#${s.id}" data-goto="${s.id}" class="${status[s.id]||""}${flags[s.id]?" flagged":""}">${tx(s.name)}</a>`).join("")}</div>`;
   }).join("") + `</nav></details></div>` + legendHTML();
   for (const [k,v] of Object.entries(ORG)){
     const items = list.filter(s=>s.org===k);
@@ -983,6 +992,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setView(b.dat
   set(false);
 })();
 document.getElementById("p1only").onclick = e => { p1only=!p1only; e.currentTarget.setAttribute("aria-pressed",p1only); render(); };
+document.getElementById("flagonly").onclick = e => { flagOnly=!flagOnly; e.currentTarget.setAttribute("aria-pressed",flagOnly); render(); };
 document.getElementById("search").oninput = e => { q=e.target.value; render(); };
 
 main.addEventListener("click", e=>{
@@ -990,7 +1000,10 @@ main.addEventListener("click", e=>{
   if(b){ const id=b.dataset.id, st=b.dataset.st; if(status[id]===st) delete status[id]; else status[id]=st; saveStatus();
     const card=document.getElementById(id); card.className="card "+(status[id]||"");
     card.querySelectorAll("[data-st]").forEach(x=>x.setAttribute("aria-pressed", status[id]===x.dataset.st));
-    const tl=main.querySelector(`.toc [data-goto="${id}"]`); if(tl) tl.className=status[id]||""; return; }
+    const tl=main.querySelector(`.toc [data-goto="${id}"]`); if(tl) tl.className=(status[id]||"")+(flags[id]?" flagged":""); return; }
+  const fb = e.target.closest("[data-flag]");
+  if(fb){ const id=fb.dataset.flag; toggleFlag(id); fb.setAttribute("aria-pressed", !!flags[id]);
+    const tl=main.querySelector(`.toc [data-goto="${id}"]`); if(tl) tl.classList.toggle("flagged", !!flags[id]); return; }
   const z = e.target.closest("[data-dzopen]");
   if(z){ openDZ(z.dataset.dzopen, !!z.dataset.dzq && !qShown); return; }
   const im = e.target.closest("img[data-lb]");
@@ -1066,7 +1079,7 @@ document.querySelectorAll("[data-dz]").forEach(b=>b.onclick=()=>{
 
 // Tilbage fra et zoom-snit: #<id> = kortet i atlasset, #quiz-<id>[-shown] = blindtesten med samme snit
 // Zoom-sider åbnes i samme vindue (så en installeret app ikke sender dig ud i browseren). Gem tilstanden først.
-const snap = () => ({at:Date.now(), view, org, p1only, q, qMode, qDeck, qDeckKey, qSession, qChecks, qImg, qShown,
+const snap = () => ({at:Date.now(), view, org, p1only, flagOnly, q, qMode, qDeck, qDeckKey, qSession, qChecks, qImg, qShown,
     qCur: qCur&&qCur.id, qHist, mqSession, mq: mq ? {...mq, s:mq.s.id} : null,
     pairMode, pairMag, pd, adhoc, hideNames, sy: scrollY});
 document.addEventListener("click", e=>{ const a=e.target.closest && e.target.closest("a[data-nav]"); if(!a) return;
@@ -1076,13 +1089,14 @@ document.addEventListener("click", e=>{ const a=e.target.closest && e.target.clo
 // The browser's own scroll restoration is off, because the page is rebuilt by script.
 try{ history.scrollRestoration = "manual"; }catch(e){}
 function applyState(r){
-  view=r.view||"atlas"; org=r.org??org; p1only=!!r.p1only; q=r.q||""; qMode=r.qMode||qMode; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||"";
+  view=r.view||"atlas"; org=r.org??org; p1only=!!r.p1only; flagOnly=!!r.flagOnly; q=r.q||""; qMode=r.qMode||qMode; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||"";
   qSession=r.qSession||qSession; mqSession=r.mqSession||mqSession; qHist=r.qHist||[]; qChecks=r.qChecks||[]; qImg=r.qImg||0; qShown=!!r.qShown;
   qCur=(r.qCur&&byId[r.qCur])||null; mq=(r.mq&&byId[r.mq.s]) ? {...r.mq, s:byId[r.mq.s]} : null;
   pairMode=r.pairMode||"browse"; pairMag=r.pairMag||{}; pd=r.pd||null; adhoc=r.adhoc||null; hideNames=!!r.hideNames;
   if(window.mxq && r.mxMode) window.mxq.mode=r.mxMode;
   const si=document.getElementById("search"); if(si) si.value=q;
   const pb=document.getElementById("p1only"); if(pb) pb.setAttribute("aria-pressed",p1only);
+  const fo=document.getElementById("flagonly"); if(fo) fo.setAttribute("aria-pressed",flagOnly);
 }
 const hsnap = () => ({...snap(), mxMode: window.mxq ? window.mxq.mode : null});
 const keep = () => { try{ history.replaceState(hsnap(), ""); }catch(e){} };
@@ -1109,7 +1123,7 @@ addEventListener("pagehide", ()=>{ keep(); try{ sessionStorage.setItem("pato-rel
   if(hh==="progress"){ view="progress"; return; }
   const r=store("pato-resume"); try{ localStorage.removeItem("pato-resume"); }catch(e){}
   const fresh = r && Date.now()-r.at < 6*3600e3;
-  if(fresh){ org=r.org??org; p1only=!!r.p1only; q=r.q||""; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||""; qSession=r.qSession||qSession; mqSession=r.mqSession||mqSession; qHist=r.qHist||[]; }
+  if(fresh){ org=r.org??org; p1only=!!r.p1only; flagOnly=!!r.flagOnly; document.getElementById("flagonly").setAttribute("aria-pressed",flagOnly); document.getElementById("p1only").setAttribute("aria-pressed",p1only); q=r.q||""; qDeck=r.qDeck||[]; qDeckKey=r.qDeckKey||""; qSession=r.qSession||qSession; mqSession=r.mqSession||mqSession; qHist=r.qHist||[]; }
   if(!hh){ if(fresh && r.view==="pairs"){ view="pairs"; pairMode=r.pairMode||"browse"; pairMag=r.pairMag||{}; pd=r.pd||null; adhoc=r.adhoc||null; hideNames=!!r.hideNames;
       requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,r.sy||0))); } return; }
   const m=hh.match(/^quiz-([a-z0-9]+)(-shown)?$/);
