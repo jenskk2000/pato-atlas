@@ -15,11 +15,12 @@ window.renderProgress = () => {
   const mxv = Object.values(P.mx), mxR = mxv.reduce((a,v)=>a+v.r,0), mxW = mxv.reduce((a,v)=>a+v.w,0);
   const mxTot = window.mxq ? mxq.count() : 0, mxKnown = mxv.filter(v=>v.last===1).length;
   const week = new Date(Date.now()-6*864e5).toLocaleDateString("sv"), daysWeek = P.days.filter(d=>d>=week).length;
-  const empty = !known && !review && !osIds.length && !mxv.length;
+  const selfN = Object.keys(P.self).filter(id=>byId[id]).length;
+  const empty = !known && !review && !osIds.length && !mxv.length && !selfN;
 
   const tile = (big, small, lab, pct) => `<div class="tile"><span class="lab">${lab}</span><b>${big}</b><span class="sm">${small}</span>${pct!=null?`<span class="tbar"><i style="width:${pct}%"></i></span>`:""}</div>`;
   const tiles = `<div class="tiles">
-    ${tile(`${known}<small>/${Sx.length}</small>`, `passed as OSCE station (≥80%) · ${review} to review`, "Slides you know", Math.round(100*known/Sx.length))}
+    ${tile(`${known}<small>/${Sx.length}</small>`, `marked Know it or passed as OSCE station (≥80%) · ${review} to review`, "Slides you know", Math.round(100*known/Sx.length))}
     ${tile(`${osIds.length}<small>/${Sx.length}</small>`, osIds.length?`best score on average ${osAvg}%`:"no stations yet", "OSCE stations done", Math.round(100*osIds.length/Sx.length))}
     ${tile(mxR+mxW ? `${Math.round(100*mxR/(mxR+mxW))}<small>%</small>` : "–", mxR+mxW ? `${mxR+mxW} answers · ${mxKnown}/${mxTot} questions right last time` : "not started", "Markers quiz", mxTot?Math.round(100*mxKnown/mxTot):0)}
     ${tile(P.days.length, `${daysWeek} of the last 7 days`, "Days studied", null)}
@@ -35,10 +36,10 @@ window.renderProgress = () => {
       <button class="btn" data-gomx>Markers quiz</button></div></section>`;
 
   // organ grid
-  const grid = `<section class="dpanel"><div class="dhead"><h3>All 40 slides</h3>
+  const grid = `<section class="dpanel"><div class="dhead"><h3>All ${Sx.length} slides</h3>
       <span class="dleg"><i class="ok"></i>Passed <i class="again"></i>Review <i></i>Not done · % = best OSCE score</span></div>
     ${Object.entries(ORG).map(([k,v])=>`<div class="orgrow"><span class="on">${v.en||v}</span><div class="pchips">${Sx.filter(s=>s.org===k).map(s=>{
-      const o = P.osce[s.id]; return `<a class="pchip ${st(s.id)||""}" data-s="${s.id}" title="${nm(s)}${o?` · OSCE best ${o.best}%, ${o.n}×`:""}">${nm(s)}${o?`<small>${o.best}%</small>`:""}</a>`; }).join("")}</div></div>`).join("")}
+      const o = P.osce[s.id], sf = P.self[s.id]; return `<a class="pchip ${st(s.id)||""}" data-s="${s.id}" title="${nm(s)}${o?` · OSCE best ${o.best}%, ${o.n}×`:""}${sf?` · blind test: Know it ${sf.ok||0}×, Review ${sf.again||0}×`:""}">${nm(s)}${o?`<small>${o.best}%</small>`:""}</a>`; }).join("")}</div></div>`).join("")}
   </section>`;
 
   // weak spots
