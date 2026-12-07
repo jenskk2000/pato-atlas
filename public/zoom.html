@@ -62,17 +62,23 @@ document.getElementById("full").textContent = T.full;
   bk.onclick = e=>{ if(ref[0]==="q") bk.href = "./#quiz-"+ID+(named?"-shown":""); };
   bk.title = "Back to the atlas"; }
 
-(function(){ const P=(CLIP&&CLIP.parts)||[]; if(!P.length) return;
+(function(){ if(!(CLIP&&CLIP.parts&&CLIP.parts.length)) return;
   const btn=document.getElementById("clipbtn"), pan=document.getElementById("clip"), v=document.getElementById("clipv");
   const fmt=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+":"+String(x%60).padStart(2,"0")};
-  const total=P.reduce((a,p)=>a+p.d,0); let i=0;
+  const dur=c=>c.parts.reduce((a,p)=>a+p.d,0);
+  let cur=CLIP, P=CLIP.parts, i=0;
   btn.hidden=false; btn.textContent = "▶ Lecture";
-  btn.title = `Lecturer's walkthrough (${CLIP.src} ${fmt(CLIP.t0)}, ${Math.round(total/60)} min)`;
-  document.getElementById("clipt").textContent = `Lecture · ${CLIP.src} ${fmt(CLIP.t0)}`;
-  const sk=document.getElementById("clipskip"); sk.textContent = "⏭ Skip to slide"; sk.hidden = !(CLIP.skip>20);
+  btn.title = `Lecturer's walkthrough (${CLIP.src} ${fmt(CLIP.t0)}, ${Math.round(dur(CLIP)/60)} min)`;
+  const sk=document.getElementById("clipskip"); sk.textContent = "⏭ Skip to slide";
+  function use(c){ if(c!==cur){ cur=c; P=c.parts; v.removeAttribute("src"); delete v.dataset.k; }
+    document.getElementById("clipt").textContent = `Lecture · ${c.src} ${fmt(c.t0)}`;
+    sk.hidden = !(c===CLIP && CLIP.skip>20); }
+  use(CLIP);
   function load(k,off,play){ i=k; const go=()=>{ if(off) v.currentTime=off; if(play) v.play().catch(()=>{}); };
     if(v.dataset.k!==String(k)){ v.dataset.k=k; v.src=P[k].u; v.addEventListener("loadedmetadata",go,{once:true}); } else go();
     document.getElementById("clipn").textContent = P.length>1 ? "part "+(k+1)+"/"+P.length : ""; }
+  // Play from t seconds into clip c (spread over its parts).
+  function seek(c,t,play){ use(c); let k=0; while(k<P.length-1 && t>=P[k].d){ t-=P[k].d; k++; } load(k,Math.max(0,t),play); }
   v.addEventListener("ended",()=>{ if(i+1<P.length) load(i+1,0,true); });
   const RATES=[1,1.25,1.5,1.75,2], spd=document.getElementById("clipspd"); let rate=1;
   try{ const r=+localStorage.getItem("clipRate"); if(RATES.includes(r)) rate=r; }catch(e){}
@@ -85,8 +91,17 @@ document.getElementById("full").textContent = T.full;
   document.getElementById("clipprev").onclick=()=>{ if(i>0) load(i-1,0,true); else v.currentTime=0; };
   document.getElementById("clipnext").onclick=()=>{ if(i+1<P.length) load(i+1,0,true); };
   document.getElementById("clipbig").onclick=()=>pan.classList.toggle("big");
-  sk.onclick=()=>{ let t=CLIP.skip, k=0; while(k<P.length-1 && t>=P[k].d){ t-=P[k].d; k++; } load(k,t,true); };
-  if(h.includes("clip")){ pan.hidden=false; load(0,0,false); }
+  sk.onclick=()=>seek(CLIP,CLIP.skip,true);
+  // "-t<seconds>" from an exam tip in the atlas: jump to that moment of the same lecture. A tip can fall just
+  // outside this slide's own clip, so use whichever clip of the lecture covers it.
+  const at = h.find(x=>/^t\d+$/.test(x));
+  if(at){ const T=+at.slice(1), all=Object.values(window.CLIPS||{}).filter(c=>c.src===CLIP.src);
+    const c = [CLIP,...all].find(c=>T>=c.t0 && T<c.t0+dur(c));
+    pan.hidden=false;
+    if(c) seek(c,T-c.t0,true);
+    else seek(CLIP,0,false);
+    // Autoplay with sound may be blocked: then the video simply waits at the right second for a tap on play.
+  } else if(h.includes("clip")){ pan.hidden=false; load(0,0,false); }
 })();
 
 const info = document.getElementById("info"); info.textContent = T.load;
