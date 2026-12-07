@@ -16,7 +16,8 @@ window.renderProgress = () => {
   const mxTot = window.mxq ? mxq.count() : 0, mxKnown = mxv.filter(v=>v.last===1).length;
   const week = new Date(Date.now()-6*864e5).toLocaleDateString("sv"), daysWeek = P.days.filter(d=>d>=week).length;
   const selfN = Object.keys(P.self).filter(id=>byId[id]).length;
-  const empty = !known && !review && !osIds.length && !mxv.length && !selfN;
+  const F = typeof flags==="object" && flags || {}, flagged = Sx.filter(s=>F[s.id]).sort((a,b)=>F[b.id]-F[a.id]);
+  const empty = !known && !review && !osIds.length && !mxv.length && !selfN && !flagged.length;
 
   const tile = (big, small, lab, pct) => `<div class="tile"><span class="lab">${lab}</span><b>${big}</b><span class="sm">${small}</span>${pct!=null?`<span class="tbar"><i style="width:${pct}%"></i></span>`:""}</div>`;
   const tiles = `<div class="tiles">
@@ -37,10 +38,16 @@ window.renderProgress = () => {
 
   // organ grid
   const grid = `<section class="dpanel"><div class="dhead"><h3>All ${Sx.length} slides</h3>
-      <span class="dleg"><i class="ok"></i>Passed <i class="again"></i>Review <i></i>Not done · % = best OSCE score</span></div>
+      <span class="dleg"><i class="ok"></i>Passed <i class="again"></i>Review <i></i>Not done · ⚑ difficult · % = best OSCE score</span></div>
     ${Object.entries(ORG).map(([k,v])=>`<div class="orgrow"><span class="on">${v.en||v}</span><div class="pchips">${Sx.filter(s=>s.org===k).map(s=>{
-      const o = P.osce[s.id], sf = P.self[s.id]; return `<a class="pchip ${st(s.id)||""}" data-s="${s.id}" title="${nm(s)}${o?` · OSCE best ${o.best}%, ${o.n}×`:""}${sf?` · blind test: Know it ${sf.ok||0}×, Review ${sf.again||0}×`:""}">${nm(s)}${o?`<small>${o.best}%</small>`:""}</a>`; }).join("")}</div></div>`).join("")}
+      const o = P.osce[s.id], sf = P.self[s.id]; return `<a class="pchip ${st(s.id)||""}${F[s.id]?" flagged":""}" data-s="${s.id}" title="${nm(s)}${o?` · OSCE best ${o.best}%, ${o.n}×`:""}${sf?` · blind test: Know it ${sf.ok||0}×, Review ${sf.again||0}×`:""}">${nm(s)}${o?`<small>${o.best}%</small>`:""}</a>`; }).join("")}</div></div>`).join("")}
   </section>`;
+
+  // slides the user marked "Difficult" in the atlas
+  const flagP = `<section class="dpanel"><div class="dhead"><h3>Marked as difficult</h3>${flagged.length?`<span class="note">${flagged.length} slide${flagged.length>1?"s":""}</span>`:""}</div>
+    ${flagged.length ? `<div class="pchips">${flagged.map(s=>`<a class="pchip ${st(s.id)||""}" data-s="${s.id}">${nm(s)}</a>`).join("")}</div>
+      <div class="actions"><button class="btn" data-flagview>Show only these in the atlas</button>${flagged.find(s=>!P.osce[s.id]||P.osce[s.id].last<80)?`<button class="btn" data-osce="${(flagged.find(s=>!P.osce[s.id]||P.osce[s.id].last<80)).id}">OSCE station on one</button>`:""}</div>`
+      : `<p class="note">None yet. Tap ⚑ Difficult on a slide in the atlas to collect it here.</p>`}</section>`;
 
   // weak spots
   const weakS = Sx.map(s=>{ const o = P.osce[s.id]; const why = [];
@@ -59,11 +66,13 @@ window.renderProgress = () => {
   const reset = `<section class="dfoot"><p class="note">Saved only in this browser (not on other devices). Clearing site data clears it too.</p>
     ${confirmReset ? `<span class="rconf">Clear all progress: OSCE scores, markers quiz and mix-ups? <button class="btn again" id="dreset2">Yes, clear it</button><button class="btn" id="dcancel">Cancel</button></span>` : `<button class="btn" id="dreset">Reset progress</button>`}</section>`;
 
-  main.innerHTML = `<div class="dash">${empty?`<p class="lead">Nothing logged yet. Run OSCE stations in the blind test or take the markers quiz, and your progress shows up here.</p>`:""}${tiles}${cont}${weak}${grid}${reset}</div>`;
+  main.innerHTML = `<div class="dash">${empty?`<p class="lead">Nothing logged yet. Run OSCE stations in the blind test or take the markers quiz, and your progress shows up here.</p>`:""}${tiles}${cont}${flagP}${weak}${grid}${reset}</div>`;
   main.querySelectorAll("[data-osce]").forEach(b=>b.onclick=()=>{ const id=b.dataset.osce;
     org="alle"; p1only=false; q=""; const si=document.getElementById("search"); if(si) si.value="";
     qMode="mcq"; try{ localStorage.setItem("pato-qmode", JSON.stringify("mcq")); }catch(e){}
     mq = buildMCQ(byId[id]); qImg = 0; setView("quiz"); });
+  main.querySelectorAll("[data-flagview]").forEach(b=>b.onclick=()=>{ org="alle"; p1only=false; q=""; const si=document.getElementById("search"); if(si) si.value="";
+    flagOnly=true; document.getElementById("flagonly")?.setAttribute("aria-pressed","true"); document.getElementById("p1only")?.setAttribute("aria-pressed","false"); setView("atlas"); scrollTo(0,0); });
   main.querySelectorAll("[data-gomx]").forEach(b=>b.onclick=()=>{ if(window.mxq) mxq.mode="quiz"; setView("markers"); });
   const r1=document.getElementById("dreset"); if(r1) r1.onclick=()=>{ confirmReset=true; renderProgress(); };
   const r0=document.getElementById("dcancel"); if(r0) r0.onclick=()=>{ confirmReset=false; renderProgress(); };
