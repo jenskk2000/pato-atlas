@@ -1,4 +1,4 @@
-// Private pathology atlas: everything sits behind one password (HTTP Basic Auth).
+// Pathology atlas. Open to anyone with the link when PUBLIC="1"; otherwise Cloudflare Access login (or the old shared password).
 // Static files come from ./public (ASSETS); zoom tiles and lecture clips come from R2 (MEDIA).
 const REALM = 'Basic realm="Pathology atlas", charset="UTF-8"';
 
@@ -59,7 +59,9 @@ async function media(req, env, key) {
 
 export default {
   async fetch(req, env) {
-    if (env.ACCESS_TEAM && env.ACCESS_AUD) {
+    if (env.PUBLIC === "1") {
+      // Open site: anyone with the link gets in (owner's choice, 8 Dec 2026). Set PUBLIC to "0" to require login again.
+    } else if (env.ACCESS_TEAM && env.ACCESS_AUD) {
       // Personal e-mail login through Cloudflare Access; the shared password is no longer used.
       if (!(await accessOK(req, env))) return new Response("Login required", { status: 403, headers: { "Cache-Control": "no-store" } });
     } else if (!authorised(req, env))
