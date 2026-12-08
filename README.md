@@ -2,7 +2,8 @@
 
 Address: https://pato-atlas.pato-atlas-site.workers.dev
 
-Login: Cloudflare Access (team `floral-moon-df51`). Approved people type their e-mail and get a one-time code; the session lasts 30 days. Policy "Approved students" (Zero Trust > Access > Applications > "Pathology atlas") lets in any address at uio.no, studmed.uio.no or student.uio.no, plus the owner's own e-mail. The Worker also checks the Access token itself (`ACCESS_TEAM`, `ACCESS_AUD` in `wrangler.jsonc`); if those are removed it falls back to the old shared password (`SITE_PASSWORD`).
+Access: open. Since 8 Dec 2026 anyone with the link can open the site, without logging in (owner's choice). `PUBLIC: "1"` in `wrangler.jsonc` makes the Worker skip the login check, and the Cloudflare Access application was deleted. Pages still send `noindex`, so search engines should not list the site.
+To require login again: recreate the Access application (settings saved in `config.SITE_TMP/access-app-backup.json`), put its new `aud` in `ACCESS_AUD`, set `PUBLIC` to `"0"`, and push.
 
 A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its own: zoom and lecture clips are served from Cloudflare's private storage, not from claude.ai, UiO or Panopto. The Claude artifacts are unchanged and still work.
 
@@ -20,9 +21,8 @@ A copy of atlas v2 (claude.ai artifact 1fUPnaidXqkaPVU16LPj3V) that works on its
 
 ## Common tasks
 - Change the site: edit `public/`, commit and push to `main` on GitHub (jenskk2000/pato-atlas). Cloudflare Workers Builds then deploys automatically (`npx wrangler deploy`). A manual `npx wrangler@4 deploy` in this folder also works.
-- Students with a UiO address need nothing set up. Someone without one: add their e-mail to the "Approved students" policy.
 - Local paths: all helper scripts read them from `config.py` (root defaults to the owner's Mac folder; set `PATO_ROOT=<folder>` if it moves).
 - Fast tile upload: `<venv>/bin/python upload_s3.py [full]` uses R2's S3 API (needs boto3 and an R2 API token in `~/.pato-r2.env`, made by the owner; delete the token afterwards). Same skip log as below.
 - Upload media again: `WRANGLER=<path to wrangler> python3 upload_rest.py tiles|clips [slide ids...]` puts files straight into R2 with wrangler, skipping keys already listed in `uploaded.txt` (`config.UPLOAD_LOG`).
 
-UiO material: private use only. Keep the password lock and keep the bucket private.
+UiO material: the site is now open to anyone with the link. Keep the bucket itself private (it is only served through the Worker).
