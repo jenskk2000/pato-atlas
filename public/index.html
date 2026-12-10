@@ -1050,7 +1050,7 @@ let dzOpen=false, osdP=null, viewer=null;
 function loadOSD(){
   if(window.OpenSeadragon) return Promise.resolve();
   return osdP ||= new Promise((res,rej)=>{ const sc=document.createElement("script");
-    sc.src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.0/openseadragon.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
+    sc.src="osd.min.js"; sc.onload=res; sc.onerror=rej; document.head.appendChild(sc); });
 }
 async function openDZ(id, blind){
   const s=byId[id], d=DZI[id]; if(!d) return;

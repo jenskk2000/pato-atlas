@@ -95,7 +95,7 @@ if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.g
     document.getElementById("clipt").textContent = `Lecture · ${c.src} ${fmt(c.t0)}`;
     sk.hidden = !(c===CLIP && CLIP.skip>20); }
   use(CLIP);
-  function load(k,off,play){ i=k; const go=()=>{ if(off) v.currentTime=off; if(play) v.play().catch(()=>{}); };
+  function load(k,off,play){ i=k; if(!pan.hidden) v.preload="auto"; const go=()=>{ if(off) v.currentTime=off; if(play) v.play().catch(()=>{}); };
     if(v.dataset.k!==String(k)){ v.dataset.k=k; v.src=P[k].u; v.addEventListener("loadedmetadata",go,{once:true}); } else go();
     document.getElementById("clipn").textContent = P.length>1 ? "part "+(k+1)+"/"+P.length : ""; }
   // Play from t seconds into clip c (spread over its parts).
@@ -107,6 +107,14 @@ if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.g
     spd.title="Playback speed – click to change"; try{ localStorage.setItem("clipRate",r); }catch(e){} };
   setRate(rate); spd.onclick=()=>setRate(RATES[(RATES.indexOf(rate)+1)%RATES.length]);
   v.addEventListener("loadedmetadata",()=>{ v.playbackRate=rate; });
+  // Smooth playback: once the panel is open the browser may buffer the whole part (a part is ~12 MB),
+  // and ~40 s before a part ends the next one is requested once so the server has it ready.
+  const warmed=new Set();
+  v.addEventListener("timeupdate",()=>{ const n=P[i+1]; if(!n || warmed.has(n.u) || !(v.duration-v.currentTime<40)) return;
+    warmed.add(n.u); try{ fetch(n.u,{headers:{Range:"bytes=0-1"},priority:"low"}).catch(()=>{}); }catch(e){} });
+  new MutationObserver(()=>{ if(!pan.hidden) v.preload="auto"; window.dispatchEvent(new Event("clipstate")); }).observe(pan,{attributes:true,attributeFilter:["hidden"]});
+  if(!pan.hidden) v.preload="auto";
+  ["play","playing","pause","waiting","stalled","canplay","canplaythrough","ended","emptied"].forEach(e=>v.addEventListener(e,()=>window.dispatchEvent(new Event("clipstate"))));
   btn.onclick=()=>{ if(pan.hidden){ pan.hidden=false; if(!v.dataset.k) load(0,0,true); else v.play().catch(()=>{}); } else { pan.hidden=true; v.pause(); } };
   document.getElementById("clipx").onclick=()=>{ pan.hidden=true; v.pause(); };
   document.getElementById("clipprev").onclick=()=>{ if(i>0) load(i-1,0,true); else v.currentTime=0; };
@@ -130,10 +138,43 @@ const viewer = OpenSeadragon({
   element: document.getElementById("osd"), showNavigationControl:false,
   showNavigator:true, navigatorPosition:"TOP_RIGHT", navigatorBackground:"#fff",
   maxZoomPixelRatio:2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6,
-  imageLoaderLimit:6, timeout:120000, blendTime:0.15,
+  imageLoaderLimit:8, maxTilesPerFrame:3, timeout:120000, blendTime:0.15,
   gestureSettingsMouse:{clickToZoom:false, dblClickToZoom:true}
 });
 window.dzViewer = viewer;
+
+// Tile loading, tuned for smooth panning and for the lecture video:
+// - OpenSeadragon queues tile requests first-come-first-served, so after a long pan or zoom the browser was
+//   still fetching tiles for places you had already left. Queued tiles that are no longer on screen are dropped
+//   (they are requested again if you come back), so the tiles you are looking at come first.
+// - While a lecture clip plays, fewer tiles load at once, and while the video is buffering almost none,
+//   so the video gets the bandwidth it needs instead of stuttering.
+(function(){
+  const il = viewer.imageLoader, FULL = 8, VIDEO = 3, STARVED = 1;
+  const clip = document.getElementById("clipv"), pan = document.getElementById("clip");
+  function drain(){ while(il.jobQueue.length && il.jobsInProgress < il.jobLimit){ il.jobQueue.shift().start(); il.jobsInProgress++; } }
+  function setLimit(n){ if(il.jobLimit===n) return; il.jobLimit=n; drain(); }
+  function prune(){
+    if(il.jobQueue.length < 4) return;
+    const old = Date.now() - 300, keep = [];
+    for(const j of il.jobQueue){ if(j.tile && j.tile.lastTouchTime && j.tile.lastTouchTime < old){ try{ j.abort && j.abort(); }catch(e){} } else keep.push(j); }
+    if(keep.length !== il.jobQueue.length){ il.jobQueue = keep; viewer.forceRedraw(); }
+  }
+  let last = 0;
+  viewer.addHandler("animation", ()=>{ const t=Date.now(); if(t-last>250){ last=t; prune(); } });
+  viewer.addHandler("animation-finish", prune);
+  let starved = false;
+  function update(){
+    if(!clip || pan.hidden || clip.paused || clip.ended){ starved=false; return setLimit(FULL); }
+    let ahead = 0; const b = clip.buffered, t = clip.currentTime;
+    for(let k=0;k<b.length;k++) if(b.start(k)<=t+0.25 && b.end(k)>t) ahead = b.end(k)-t;
+    if(clip.readyState < 3 || ahead < 4) starved = true; else if(ahead > 12) starved = false;
+    setLimit(starved ? STARVED : VIDEO);
+  }
+  window.addEventListener("clipstate", update);
+  if(clip){ clip.addEventListener("progress", update); clip.addEventListener("timeupdate", update); }
+  update();
+})();
 viewer.addHandler("open", ()=>{ info.textContent = T.info; });
 viewer.addHandler("open-failed", ()=>{ info.textContent = T.fail; });
 if(!M){ info.textContent = T.fail; }
