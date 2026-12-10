@@ -3,6 +3,9 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  // Per-IP limit for /dz/ tiles and /clips/ (counted per Cloudflare location, approximate). ~1200 a minute is far
+  // more than one person zooming needs, but makes copying all ~75,000 tiles slow. namespace_id is our own number.
+  "ratelimits": [{ "name": "MEDIA_LIMIT", "namespace_id": "1001", "simple": { "limit": 1200, "period": 60 } }],
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "pato-atlas-media" }],
   "workers_dev": true,
   "preview_urls": false,

@@ -96,6 +96,59 @@ async function media(req, env, ctx, key) {
   return new Response(toClient, { headers: { ...base, "Content-Length": String(size), "Cache-Control": cc(KEEP) } });
 }
 
+// ---- Abuse protection (site is public since 8 Dec 2026) ----
+// Hotlinking: tiles and clips may only be loaded by this site's own pages (and Claude artifacts / local testing).
+// Browsers say where a request comes from (Sec-Fetch-Site, Referer). A request with neither (typed URL, curl)
+// is let through; bulk downloading is what the rate limit below is for.
+const OK_REFERRERS = [/^https:\/\/([a-z0-9-]+\.)*claude\.ai$/, /^https:\/\/([a-z0-9-]+\.)*claudeusercontent\.com$/,
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+function hotlinked(req, url) {
+  const site = req.headers.get("Sec-Fetch-Site");
+  if (site === "same-origin" || site === "none") return false;
+  const ref = req.headers.get("Referer");
+  if (ref) {
+    let o; try { o = new URL(ref).origin; } catch { return true; }
+    return !(o === url.origin || OK_REFERRERS.some(re => re.test(o)));
+  }
+  return site === "cross-site" || site === "same-site";   // a foreign page that hides its address
+}
+
+// Rate limit per visitor IP for tiles and clips (Workers rate limiting binding MEDIA_LIMIT, see wrangler.jsonc).
+// Normal zooming stays far below it; it slows down anyone trying to copy the whole 47 GB collection.
+// If the binding is missing (local dev, preview) nothing is limited.
+async function limited(req, env) {
+  if (!env.MEDIA_LIMIT) return false;
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  try { return !(await env.MEDIA_LIMIT.limit({ key: ip })).success; } catch { return false; }
+}
+
+// ---- Security headers on every page and script ----
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",   // no inline scripts; Web Analytics beacon
+  "style-src 'self' 'unsafe-inline'",                           // inline style attributes are used throughout
+  "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
+  "font-src 'self'",
+  "connect-src 'self' https://cloudflareinsights.com https://static.cloudflareinsights.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+const SECURITY = {
+  "Content-Security-Policy": CSP,
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+};
+const deny = (status, msg, extra = {}) => new Response(msg, { status,
+  headers: { "Content-Type": "text/plain", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...extra } });
+
 export default {
   async fetch(req, env, ctx) {
     if (env.PUBLIC === "1") {
@@ -107,13 +160,18 @@ export default {
       return new Response("Login required", { status: 401, headers: { "WWW-Authenticate": REALM, "Cache-Control": "no-store" } });
     const url = new URL(req.url), p = decodeURIComponent(url.pathname);
     if (p.startsWith("/dz/") || p.startsWith("/clips/")) {
-      if (p.includes("..")) return new Response("Bad path", { status: 400 });
-      return media(req, env, ctx, p.slice(1));
+      if (p.includes("..")) return deny(400, "Bad path");
+      if (hotlinked(req, url)) return deny(403, "Images and clips from this atlas can only be viewed on the atlas itself.");
+      if (await limited(req, env)) return deny(429, "Too many requests, please slow down.", { "Retry-After": "60" });
+      const r = await media(req, env, ctx, p.slice(1));
+      r.headers.set("X-Content-Type-Options", "nosniff");
+      return r;
     }
     const res = await env.ASSETS.fetch(req);
     const r = new Response(res.body, res);
     r.headers.set("X-Robots-Tag", "noindex, nofollow");
     r.headers.set("Cache-Control", "private, no-cache");
+    for (const [k, v] of Object.entries(SECURITY)) r.headers.set(k, v);
     return r;
   },
 };
