@@ -1,6 +1,6 @@
 // First-visit guided tour: dims the page, puts a box around the real control and points at it with an arrowed
 // bubble. Shown once (localStorage "pato-tour"); re-opened any time from the "?" button in the header.
-// ?notour in the URL skips the automatic start.
+// ?tour in the URL always starts it; ?notour skips the automatic start.
 (()=>{
 const KEY = "pato-tour";
 const card1 = sel => () => document.querySelector("#main .card " + sel);
@@ -138,7 +138,8 @@ function init(){
   if(row){ const b = document.createElement("button"); b.className="helpbtn"; b.id="helpbtn"; b.type="button";
     b.title = "How to use this site"; b.innerHTML = `<b aria-hidden="true">?</b><span class="hl">How to use</span>`; b.onclick = open; row.appendChild(b); }
   let done = null; try{ done = localStorage.getItem(KEY); }catch(e){ done = "1"; }
-  if(!done && !/[?&]notour\b/.test(location.search)) setTimeout(open, 400); // after the first render
+  const qs = location.search; // ?tour always starts it (handy link); ?notour never does
+  if(/[?&]tour\b/.test(qs) || (!done && !/[?&]notour\b/.test(qs))) setTimeout(open, 400); // after the first render
 }
 window.patoTour = open;
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", init); else init();
