@@ -1,105 +1,144 @@
-// First-visit tour: a short, skippable dialog that explains the tabs. Shown once (localStorage "pato-tour"),
-// re-opened any time from the "? How to use" button in the header.
+// First-visit guided tour: dims the page, puts a box around the real control and points at it with an arrowed
+// bubble. Shown once (localStorage "pato-tour"); re-opened any time from the "?" button in the header.
+// ?notour in the URL skips the automatic start.
 (()=>{
 const KEY = "pato-tour";
+const card1 = sel => () => document.querySelector("#main .card " + sel);
 const STEPS = [
   {h:"Welcome to the pathology atlas",
-   p:`All 40 slides from the module 6 pathology course, built to get you through the OSCE. This 1-minute tour shows where everything is. You can skip it and open it again any time from the <b>?</b> button at the top.`,
-   demo:`<div class="tabs tdemo"><span aria-selected="true">Atlas</span><span>OSCE test</span><span>Look-alikes</span><span>Markers &amp; genetics</span><span>My progress</span></div>`},
-  {h:"Atlas: one card per slide",
-   p:`Each card shows the original course images (overview, low and high power) next to what to look for, read left to right: specimen, organ, low power, high power. Tap an image to enlarge it. Mark each slide <b>Know it</b> or <b>Review</b> as you go.`,
-   demo:`<span class="btn ok" aria-pressed="true">Know it</span> <span class="btn again">Review</span>`},
-  {h:"Zoom in and hear the lecturer",
-   p:`<b>Zoom at full resolution</b> opens the whole slide, just like the virtual microscope. <b>▶ Lecturer walkthrough</b> plays the part of the lecture where he goes through that slide.`,
-   demo:`<span class="btn zoom">Zoom at full resolution</span> <span class="btn">▶ Lecturer walkthrough</span>`},
-  {h:"His words on the exam",
-   p:`Under <b>His words on the exam</b> you get the lecturer's own sentences about what he expects at the OSCE. The ▶ link after each quote plays the exact moment he says it.`,
-   demo:`<span class="tdq">“You need to remember 6 and 11 for the low-risk and 16 and 18 for the high risk.” <span class="tsl">▶ Micro1 10:11</span></span>`},
-  {h:"Flag the hard ones and filter",
-   p:`Press <b>⚑ Difficult</b> on any slide you struggle with. The organ chips, <b>⚑ Difficult only</b> and the search box narrow the list, and the same filter carries over to the OSCE test and Look-alikes.`,
-   demo:`<span class="chip">All</span> <span class="chip">Cervix</span> <span class="chip" aria-pressed="true">⚑ Difficult only</span>`},
-  {h:"Test yourself",
-   p:`<b>OSCE test</b> shows an unlabelled slide: describe it out loud, reveal the answer, and score yourself. Slides you mark Review come back more often. <b>Look-alikes</b> drills slides that are easy to mix up, and <b>Markers &amp; genetics</b> quizzes IHC, molecular and serum markers.`,
-   demo:`<div class="tabs tdemo"><span>Atlas</span><span aria-selected="true">OSCE test</span><span aria-selected="true">Look-alikes</span><span aria-selected="true">Markers &amp; genetics</span><span>My progress</span></div>`},
-  {h:"Track your progress",
-   p:`<b>My progress</b> shows what you know, what to review and your flagged slides. Everything is saved only in this browser, with no account and nothing sent anywhere. Good luck!`,
-   demo:`<span class="progress">12 of 40 known · 5 to review</span>`}
+   p:`All 40 slides from the module 6 pathology course. This quick tour points out where everything is. Skip it any time.`},
+  {el:()=>document.getElementById("tab-atlas"), bar:true, h:"Atlas",
+   p:`Here every slide has its own card, grouped by organ. This is where you read up.`},
+  {el:card1(".gallery"), h:"The slide itself",
+   p:`The original course images: overview, low and high power. Tap an image to enlarge it, or switch to the annotated study-notes images.`},
+  {el:card1(".actions"), h:"Zoom and hear the lecturer",
+   p:`<b>Zoom at full resolution</b> opens the whole slide like the virtual microscope. <b>▶ Lecturer walkthrough</b> plays the part of the lecture about this slide.`},
+  {el:card1(".tips"), h:"His words on the exam",
+   p:`The lecturer's own sentences about what he expects at the OSCE. Each ▶ plays the exact moment he says it.`},
+  {el:card1(".flag"), h:"Flag the hard ones",
+   p:`Press <b>⚑ Difficult</b> on slides you struggle with. Mark them <b>Know it</b> or <b>Review</b> at the bottom of the card as you go.`},
+  {el:()=>document.getElementById("flagonly"), bar:true, h:"Filter the list",
+   p:`Pick an organ, show only your <b>⚑ Difficult</b> slides, or search. The OSCE test and Look-alikes use the same filter.`},
+  {el:()=>document.getElementById("testme"), h:"Test yourself on the cards",
+   p:`Hides the answers on every card so you can describe each slide out loud first.`},
+  {el:()=>document.getElementById("tab-quiz"), bar:true, h:"OSCE test",
+   p:`An unlabelled slide, like at the exam. Describe it out loud, reveal, and score yourself. Slides you get wrong come back more often.`},
+  {el:()=>document.getElementById("tab-pairs"), bar:true, h:"Look-alikes",
+   p:`Slides that are easy to mix up, side by side, with a drill to tell them apart.`},
+  {el:()=>document.getElementById("tab-markers"), bar:true, h:"Markers & genetics",
+   p:`IHC, molecular, serum and urine markers for every slide, with a quiz.`},
+  {el:()=>document.getElementById("tab-progress"), bar:true, h:"My progress",
+   p:`What you know, what to review and your flagged slides. Saved only in this browser: no account, nothing sent anywhere.`},
+  {el:()=>document.getElementById("helpbtn"), top:true, h:"That's it",
+   p:`Open this tour again any time from the <b>?</b> button. Good luck at the OSCE!`}
 ];
 const css = `
-#tour{border:0; padding:0; border-radius:14px; width:min(460px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); background:var(--surface); color:var(--ink); box-shadow:0 20px 60px rgba(0,0,0,.35); overflow:auto}
-#tour::backdrop{background:rgba(10,12,14,.55)}
-#tour .tin{padding:22px 22px 16px; display:grid; gap:12px}
-#tour .tstep{font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.04em; text-transform:uppercase}
-#tour h2{font-size:21px}
-#tour p{margin:0}
-#tour .tdemo-wrap{background:var(--sunk); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center; pointer-events:none; overflow:hidden}
-#tour .tabs.tdemo{flex-wrap:wrap}
-#tour .tabs.tdemo span{padding:4px 9px; font-size:13px; border-radius:6px; color:var(--muted); font-weight:500}
-#tour .tabs.tdemo span[aria-selected="true"]{background:var(--strong); color:var(--on-strong)}
-#tour .tdq{font-style:italic; font-size:14px}
-#tour .tdq .tsl{font-style:normal; color:var(--link); margin-left:6px}
-#tour .tnav{display:flex; align-items:center; gap:8px; margin-top:4px}
-#tour .tdots{display:flex; gap:6px; flex:1}
-#tour .tdots button{width:8px; height:8px; padding:0; border:0; border-radius:50%; background:var(--line)}
-#tour .tdots button[aria-current="step"]{background:var(--strong)}
-#tour .tb{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px; padding:7px 14px; font-weight:500}
-#tour .tb.pri{background:var(--strong); border-color:var(--strong); color:var(--on-strong)}
-#tour .tskip{border:0; background:none; color:var(--muted); padding:7px 4px; font-size:14px}
+#tourx{position:fixed; inset:0; z-index:1000}
+#tourx .tblock{position:absolute; inset:0}
+#tourx .thole{position:fixed; border-radius:10px; box-shadow:0 0 0 3px #fff, 0 0 0 6px var(--link), 0 0 0 200vmax rgba(10,12,14,.6); pointer-events:none; transition:top .25s ease, left .25s ease, width .25s ease, height .25s ease}
+#tourx .thole.none{top:50%!important; left:50%!important; width:0!important; height:0!important; box-shadow:0 0 0 200vmax rgba(10,12,14,.6)}
+#tourx .thole:not(.none)::after{content:""; position:absolute; inset:-6px; border-radius:13px; border:3px solid var(--link); animation:tpulse 1.6s ease-out infinite}
+@keyframes tpulse{from{opacity:.9; transform:scale(1)} to{opacity:0; transform:scale(1.08)}}
+#tourx .tbub{position:fixed; width:min(340px, calc(100vw - 24px)); background:var(--surface); color:var(--ink); border-radius:12px; padding:16px 16px 12px; box-shadow:0 12px 40px rgba(0,0,0,.35); display:grid; gap:8px; transition:top .25s ease, left .25s ease}
+#tourx .tbub::before{content:""; position:absolute; left:var(--ax, 50%); width:16px; height:16px; margin-left:-8px; background:var(--surface); transform:rotate(45deg); border-radius:3px}
+#tourx .tbub.below::before{top:-7px}
+#tourx .tbub.above::before{bottom:-7px}
+#tourx .tbub.center::before, #tourx .tbub.free::before{display:none}
+#tourx .tstep{font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.04em; text-transform:uppercase}
+#tourx h2{font-size:18px}
+#tourx p{margin:0; font-size:14.5px}
+#tourx .tnav{display:flex; align-items:center; gap:6px; margin-top:4px}
+#tourx .tnav .sp{flex:1}
+#tourx .tb{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px; padding:6px 14px; font-weight:500; font-size:14px}
+#tourx .tb.pri{background:var(--strong); border-color:var(--strong); color:var(--on-strong)}
+#tourx .tskip{border:0; background:none; color:var(--muted); padding:6px 4px; font-size:14px}
 .helpbtn{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:999px; padding:5px 12px; font-size:13px; font-weight:500; white-space:nowrap}
 .helpbtn b{display:inline-grid; place-items:center; width:18px; height:18px; margin-right:6px; border-radius:50%; background:var(--strong); color:var(--on-strong); font-size:12px}
 @media (max-width:700px){
-  #tour .tin{padding:18px 16px 14px}
-  #tour h2{font-size:19px}
-  #tour .tdots button{width:10px; height:10px}
-  #tour .tb{padding:10px 16px}
-  #tour .tskip{padding:10px 4px}
+  #tourx .tb{padding:10px 16px}
+  #tourx .tskip{padding:10px 4px}
   header.top .row{flex-wrap:nowrap}
   .helpbtn{padding:0; width:40px; height:40px; flex-shrink:0; display:grid; place-items:center}
   .helpbtn b{margin:0; width:24px; height:24px; font-size:14px}
   .helpbtn .hl{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
-}`;
-let i = 0, dlg;
-function seen(){ try{ localStorage.setItem(KEY, "1"); }catch(e){} }
-function draw(){
-  const s = STEPS[i], last = i===STEPS.length-1;
-  dlg.innerHTML = `<div class="tin">
-    <div class="tstep">${i+1} of ${STEPS.length}</div>
-    <h2 id="tourh">${s.h}</h2>
-    <p>${s.p}</p>
-    <div class="tdemo-wrap" aria-hidden="true">${s.demo}</div>
-    <div class="tnav">
-      <div class="tdots">${STEPS.map((_,k)=>`<button data-tgo="${k}" aria-label="Step ${k+1}"${k===i?' aria-current="step"':""}></button>`).join("")}</div>
-      ${last?"":`<button class="tskip" data-tact="close">Skip</button>`}
+}
+@media (prefers-reduced-motion: reduce){ #tourx .thole, #tourx .tbub{transition:none} #tourx .thole::after{animation:none} }`;
+let i = 0, root, hole, bub, steps = [], target = null, lastFocus = null;
+const seen = () => { try{ localStorage.setItem(KEY, "1"); }catch(e){} };
+const vis = el => el && el.getClientRects().length > 0;
+
+function place(){
+  if(!root) return;
+  const vw = innerWidth, vh = innerHeight, m = 12, pad = 6;
+  bub.className = "tbub";
+  if(!target){ hole.className = "thole none";
+    bub.classList.add("center"); bub.style.left = Math.max(m,(vw-bub.offsetWidth)/2)+"px"; bub.style.top = Math.max(m,(vh-bub.offsetHeight)/2)+"px"; return; }
+  const r = target.getBoundingClientRect();
+  const t = Math.max(r.top-pad, 4), b = Math.min(r.bottom+pad, vh-4);
+  hole.className = "thole"; Object.assign(hole.style, {left:(r.left-pad)+"px", top:t+"px", width:(r.width+pad*2)+"px", height:Math.max(0,b-t)+"px"});
+  const bw = bub.offsetWidth, bh = bub.offsetHeight, gap = 14;
+  const cx = r.left + r.width/2, left = Math.min(Math.max(m, cx - bw/2), vw - bw - m);
+  let top, cls;
+  if(vh - b >= bh + gap + m){ top = b + gap; cls = "below"; }
+  else if(t >= bh + gap + m){ top = t - gap - bh; cls = "above"; }
+  else { top = vh - bh - m; cls = "free"; } // target fills the screen: bubble sits at the bottom, over it
+  bub.classList.add(cls); bub.style.left = left+"px"; bub.style.top = top+"px";
+  bub.style.setProperty("--ax", Math.min(Math.max(18, cx-left), bw-18)+"px");
+}
+function go(n){
+  i = n; const s = steps[i], last = i===steps.length-1;
+  target = s.el ? s.el() : null;
+  if(target){
+    if(s.bar || s.top) window.scrollTo({top:0, behavior:"instant"});
+    if(s.bar){ document.getElementById("bar")?.classList.remove("hid"); document.getElementById("barpull")?.classList.remove("on"); }
+    if(!s.top && !s.bar){ const r = target.getBoundingClientRect();
+      if(r.top < 70 || r.bottom > innerHeight - 40) target.scrollIntoView({block: r.height > innerHeight*0.55 ? "start" : "center", behavior:"instant"}); }
+    const tb = target.closest(".tabs"); if(tb && tb.scrollWidth > tb.clientWidth) tb.scrollLeft = target.offsetLeft - 40;
+  }
+  bub.innerHTML = `<div class="tstep">${i+1} of ${steps.length}</div>
+    <h2 id="tourh">${s.h}</h2><p>${s.p}</p>
+    <div class="tnav">${last?"":`<button class="tskip" data-tact="close">Skip tour</button>`}<span class="sp"></span>
       ${i?`<button class="tb" data-tact="back">Back</button>`:""}
-      <button class="tb pri" data-tact="${last?"close":"next"}">${last?"Start studying":"Next"}</button>
-    </div></div>`;
+      <button class="tb pri" data-tact="${last?"close":"next"}">${last?"Done":"Next"}</button></div>`;
+  place(); requestAnimationFrame(place); setTimeout(place, 300); setTimeout(place, 700); // images and the sticky bar can still move things
+  bub.querySelector(".tb.pri").focus({focusVisible:false});
+}
+function close(){
+  if(!root) return; root.remove(); root = null; seen();
+  removeEventListener("resize", place); removeEventListener("scroll", place, true); removeEventListener("keydown", onKey, true);
+  if(lastFocus && lastFocus.focus) lastFocus.focus({focusVisible:false});
+}
+function onKey(e){ // capture: the page's own shortcuts (quiz keys, Escape) must not fire behind the tour
+  if(e.key==="Escape") close();
+  else if(e.key==="ArrowRight" && i<steps.length-1) go(i+1);
+  else if(e.key==="ArrowLeft" && i>0) go(i-1);
+  else if(e.key==="Tab"){ const f=[...bub.querySelectorAll("button")]; const k=f.indexOf(document.activeElement);
+    e.preventDefault(); f[(k+(e.shiftKey?-1:1)+f.length)%f.length].focus(); }
+  else if(e.key!=="Enter" && e.key!==" ") e.preventDefault();
+  e.stopPropagation();
 }
 function open(){
-  if(!dlg){
-    dlg = document.createElement("dialog"); dlg.id = "tour"; dlg.setAttribute("aria-labelledby","tourh");
-    document.body.appendChild(dlg);
-    dlg.addEventListener("click", e=>{
-      if(e.target===dlg){ dlg.close(); return; } // click on the backdrop
-      const g = e.target.closest("[data-tgo]"); if(g){ i=+g.dataset.tgo; draw(); return; }
-      const a = e.target.closest("[data-tact]"); if(!a) return;
-      if(a.dataset.tact==="next"){ i++; draw(); dlg.querySelector(".tb.pri").focus({focusVisible:false}); } else if(a.dataset.tact==="back"){ i--; draw(); dlg.querySelector(".tb.pri").focus({focusVisible:false}); } else dlg.close();
-    });
-    // Keep the page's own shortcuts (quiz keys, Escape for the lightbox) from firing behind the dialog.
-    dlg.addEventListener("keydown", e=>{ e.stopPropagation();
-      if(e.key==="ArrowRight" && i<STEPS.length-1){ i++; draw(); } else if(e.key==="ArrowLeft" && i>0){ i--; draw(); } });
-    dlg.addEventListener("close", seen);
-  }
-  i = 0; draw();
-  if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open","");
-  dlg.querySelector(".tb.pri").focus();
+  if(root) return;
+  lastFocus = document.activeElement;
+  const at = document.getElementById("tab-atlas");
+  if(at && at.getAttribute("aria-selected")!=="true") at.click(); // the card steps need the atlas view
+  steps = STEPS.filter(s=>!s.el || vis(s.el()));
+  root = document.createElement("div"); root.id = "tourx";
+  root.innerHTML = `<div class="tblock"></div><div class="thole"></div><div class="tbub" role="dialog" aria-modal="true" aria-labelledby="tourh"></div>`;
+  document.body.appendChild(root);
+  hole = root.querySelector(".thole"); bub = root.querySelector(".tbub");
+  bub.addEventListener("click", e=>{ const a = e.target.closest("[data-tact]"); if(!a) return;
+    if(a.dataset.tact==="next") go(i+1); else if(a.dataset.tact==="back") go(i-1); else close(); });
+  addEventListener("resize", place); addEventListener("scroll", place, true); addEventListener("keydown", onKey, true);
+  go(0);
 }
 function init(){
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   const row = document.querySelector("header.top .row");
   if(row){ const b = document.createElement("button"); b.className="helpbtn"; b.id="helpbtn"; b.type="button";
-    b.innerHTML = `<b aria-hidden="true">?</b><span class="hl">How to use</span>`; b.onclick = open; row.appendChild(b); }
+    b.title = "How to use this site"; b.innerHTML = `<b aria-hidden="true">?</b><span class="hl">How to use</span>`; b.onclick = open; row.appendChild(b); }
   let done = null; try{ done = localStorage.getItem(KEY); }catch(e){ done = "1"; }
-  if(!done && !/[?&]notour\b/.test(location.search)) open();
+  if(!done && !/[?&]notour\b/.test(location.search)) setTimeout(open, 400); // after the first render
 }
 window.patoTour = open;
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", init); else init();
