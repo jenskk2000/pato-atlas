@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Zoom – Pathology atlas</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 html,body{margin:0;height:100%;font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;background:#fff}
@@ -57,142 +58,7 @@ html,body{margin:0;height:100%;font-family:"Inter",system-ui,-apple-system,"Sego
 <script src="data.js"></script>
 <script src="zoommeta.js"></script>
 <script src="osd.min.js"></script>
-<script>
-// Hash from the atlas: <lang>-v2[-navn]-<a|q|p>_<id>[-clip]
-const h = (location.hash||"").slice(1).split("-");
-const ref = h.find(x=>/^[aqp]_/.test(x)) || "";
-const ID = ref.slice(2);
-const SL = (window.S||[]).find(s=>s.id===ID);
-const M = (window.ZOOM||{})[ID];
-const CLIP = (window.CLIPS||{})[ID];
-const T = {unk:"Unknown slide – describe it yourself", show:"Show diagnosis", hide:"Hide diagnosis", home:"Whole slide", full:"Full screen",
-  info: matchMedia("(pointer:coarse)").matches ? "Drag to move · pinch to zoom · double-tap zooms in" : "Drag to move · scroll/pinch to zoom · double-click zooms in", load:"Loading …", fail:"The image could not be loaded"};
-let named = h.includes("navn") || h.includes("name");
-const nm = SL ? (typeof SL.name==="object" ? SL.name.en : SL.name) : ID;
-function title(){ document.getElementById("t").textContent = named ? nm : T.unk;
-  document.getElementById("name").textContent = named ? T.hide : T.show;
-  document.title = (named ? nm : "Zoom") + " – Pathology atlas"; }
-title();
-document.getElementById("name").onclick = ()=>{ named=!named; title(); };
-document.getElementById("home").textContent = T.home;
-document.getElementById("full").textContent = T.full;
-// iPhone Safari has no page full screen: hide the button there instead of showing one that does nothing.
-if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.getElementById("full").hidden = true;
-{ const bk=document.getElementById("back");
-  bk.href = "./" + (ref[0]==="q" ? "#quiz-"+ID+(named?"-shown":"") : ref[0]==="a" ? "#"+ID : "");
-  bk.onclick = e=>{ if(ref[0]==="q") bk.href = "./#quiz-"+ID+(named?"-shown":""); };
-  bk.title = "Back to the atlas"; }
-
-(function(){ if(!(CLIP&&CLIP.parts&&CLIP.parts.length)) return;
-  const btn=document.getElementById("clipbtn"), pan=document.getElementById("clip"), v=document.getElementById("clipv");
-  const fmt=x=>{x=Math.max(0,Math.round(x));return Math.floor(x/60)+":"+String(x%60).padStart(2,"0")};
-  const dur=c=>c.parts.reduce((a,p)=>a+p.d,0);
-  let cur=CLIP, P=CLIP.parts, i=0;
-  btn.hidden=false; btn.textContent = "▶ Lecture";
-  btn.title = `Lecturer's walkthrough (${CLIP.src} ${fmt(CLIP.t0)}, ${Math.round(dur(CLIP)/60)} min)`;
-  const sk=document.getElementById("clipskip"); sk.textContent = "⏭ Skip to slide";
-  function use(c){ if(c!==cur){ cur=c; P=c.parts; v.removeAttribute("src"); delete v.dataset.k; }
-    document.getElementById("clipt").textContent = `Lecture · ${c.src} ${fmt(c.t0)}`;
-    sk.hidden = !(c===CLIP && CLIP.skip>20); }
-  use(CLIP);
-  function load(k,off,play){ i=k; if(!pan.hidden) v.preload="auto"; const go=()=>{ if(off) v.currentTime=off; if(play) v.play().catch(()=>{}); };
-    if(v.dataset.k!==String(k)){ v.dataset.k=k; v.src=P[k].u; v.addEventListener("loadedmetadata",go,{once:true}); } else go();
-    document.getElementById("clipn").textContent = P.length>1 ? "part "+(k+1)+"/"+P.length : ""; }
-  // Play from t seconds into clip c (spread over its parts).
-  function seek(c,t,play){ use(c); let k=0; while(k<P.length-1 && t>=P[k].d){ t-=P[k].d; k++; } load(k,Math.max(0,t),play); }
-  v.addEventListener("ended",()=>{ if(i+1<P.length) load(i+1,0,true); });
-  const RATES=[1,1.25,1.5,1.75,2], spd=document.getElementById("clipspd"); let rate=1;
-  try{ const r=+localStorage.getItem("clipRate"); if(RATES.includes(r)) rate=r; }catch(e){}
-  const setRate=r=>{ rate=r; v.defaultPlaybackRate=r; v.playbackRate=r; spd.textContent=r+"×";
-    spd.title="Playback speed – click to change"; try{ localStorage.setItem("clipRate",r); }catch(e){} };
-  setRate(rate); spd.onclick=()=>setRate(RATES[(RATES.indexOf(rate)+1)%RATES.length]);
-  v.addEventListener("loadedmetadata",()=>{ v.playbackRate=rate; });
-  // Smooth playback: once the panel is open the browser may buffer the whole part (a part is ~12 MB),
-  // and ~40 s before a part ends the next one is requested once so the server has it ready.
-  const warmed=new Set();
-  v.addEventListener("timeupdate",()=>{ const n=P[i+1]; if(!n || warmed.has(n.u) || !(v.duration-v.currentTime<40)) return;
-    warmed.add(n.u); try{ fetch(n.u,{headers:{Range:"bytes=0-1"},priority:"low"}).catch(()=>{}); }catch(e){} });
-  new MutationObserver(()=>{ if(!pan.hidden) v.preload="auto"; window.dispatchEvent(new Event("clipstate")); }).observe(pan,{attributes:true,attributeFilter:["hidden"]});
-  if(!pan.hidden) v.preload="auto";
-  ["play","playing","pause","waiting","stalled","canplay","canplaythrough","ended","emptied"].forEach(e=>v.addEventListener(e,()=>window.dispatchEvent(new Event("clipstate"))));
-  btn.onclick=()=>{ if(pan.hidden){ pan.hidden=false; if(!v.dataset.k) load(0,0,true); else v.play().catch(()=>{}); } else { pan.hidden=true; v.pause(); } };
-  document.getElementById("clipx").onclick=()=>{ pan.hidden=true; v.pause(); };
-  document.getElementById("clipprev").onclick=()=>{ if(i>0) load(i-1,0,true); else v.currentTime=0; };
-  document.getElementById("clipnext").onclick=()=>{ if(i+1<P.length) load(i+1,0,true); };
-  document.getElementById("clipbig").onclick=()=>pan.classList.toggle("big");
-  sk.onclick=()=>seek(CLIP,CLIP.skip,true);
-  // "-t<seconds>" from an exam tip in the atlas: jump to that moment of the same lecture. A tip can fall just
-  // outside this slide's own clip, so use whichever clip of the lecture covers it.
-  const at = h.find(x=>/^t\d+$/.test(x));
-  if(at){ const T=+at.slice(1), all=Object.values(window.CLIPS||{}).filter(c=>c.src===CLIP.src);
-    const c = [CLIP,...all].find(c=>T>=c.t0 && T<c.t0+dur(c));
-    pan.hidden=false;
-    if(c) seek(c,T-c.t0,true);
-    else seek(CLIP,0,false);
-    // Autoplay with sound may be blocked: then the video simply waits at the right second for a tap on play.
-  } else if(h.includes("clip")){ pan.hidden=false; load(0,0,false); }
-})();
-
-const info = document.getElementById("info"); info.textContent = T.load;
-const viewer = OpenSeadragon({
-  element: document.getElementById("osd"), showNavigationControl:false,
-  showNavigator:true, navigatorPosition:"TOP_RIGHT", navigatorBackground:"#fff",
-  maxZoomPixelRatio:2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6,
-  imageLoaderLimit:8, maxTilesPerFrame:3, timeout:120000, blendTime:0.15,
-  gestureSettingsMouse:{clickToZoom:false, dblClickToZoom:true}
-});
-window.dzViewer = viewer;
-
-// Tile loading, tuned for smooth panning and for the lecture video:
-// - OpenSeadragon queues tile requests first-come-first-served, so after a long pan or zoom the browser was
-//   still fetching tiles for places you had already left. Queued tiles that are no longer on screen are dropped
-//   (they are requested again if you come back), so the tiles you are looking at come first.
-// - While a lecture clip plays, fewer tiles load at once, and while the video is buffering almost none,
-//   so the video gets the bandwidth it needs instead of stuttering.
-(function(){
-  const il = viewer.imageLoader, FULL = 8, VIDEO = 3, STARVED = 1;
-  const clip = document.getElementById("clipv"), pan = document.getElementById("clip");
-  function drain(){ while(il.jobQueue.length && il.jobsInProgress < il.jobLimit){ il.jobQueue.shift().start(); il.jobsInProgress++; } }
-  function setLimit(n){ if(il.jobLimit===n) return; il.jobLimit=n; drain(); }
-  function prune(){
-    if(il.jobQueue.length < 4) return;
-    const old = Date.now() - 300, keep = [];
-    for(const j of il.jobQueue){ if(j.tile && j.tile.lastTouchTime && j.tile.lastTouchTime < old){ try{ j.abort && j.abort(); }catch(e){} } else keep.push(j); }
-    if(keep.length !== il.jobQueue.length){ il.jobQueue = keep; viewer.forceRedraw(); }
-  }
-  let last = 0;
-  viewer.addHandler("animation", ()=>{ const t=Date.now(); if(t-last>250){ last=t; prune(); } });
-  viewer.addHandler("animation-finish", prune);
-  let starved = false;
-  function update(){
-    if(!clip || pan.hidden || clip.paused || clip.ended){ starved=false; return setLimit(FULL); }
-    let ahead = 0; const b = clip.buffered, t = clip.currentTime;
-    for(let k=0;k<b.length;k++) if(b.start(k)<=t+0.25 && b.end(k)>t) ahead = b.end(k)-t;
-    if(clip.readyState < 3 || ahead < 4) starved = true; else if(ahead > 12) starved = false;
-    setLimit(starved ? STARVED : VIDEO);
-  }
-  window.addEventListener("clipstate", update);
-  if(clip){ clip.addEventListener("progress", update); clip.addEventListener("timeupdate", update); }
-  update();
-})();
-viewer.addHandler("open", ()=>{ info.textContent = T.info; });
-viewer.addHandler("open-failed", ()=>{ info.textContent = T.fail; });
-if(!M){ info.textContent = T.fail; }
-else {
-  // Levels above M.top are not stored; OpenSeadragon simply stops zooming there.
-  const ts = new OpenSeadragon.DziTileSource(M.W, M.H, M.T, 0, `dz/${ID}/`, "webp");
-  ts.getTileUrl = (L,x,y) => `dz/${ID}/${L}/${x}_${y}.webp`;
-  const ex = ts.tileExists.bind(ts); ts.tileExists = (L,x,y) => L <= M.top && ex(L,x,y);
-  viewer.open(ts);
-}
-document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
-  const a=b.dataset.a;
-  if(a==="in") viewer.viewport.zoomBy(1.6); else if(a==="out") viewer.viewport.zoomBy(1/1.6);
-  else if(a==="home") viewer.viewport.goHome();
-  else if(a==="full"){ try{ const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); p && p.catch(()=>{}); }catch(e){} }
-  viewer.viewport.applyConstraints();
-});
-</script>
+<script src="zoom.js"></script>
 <!-- Cloudflare Web Analytics (cookieless, no personal data) --><script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8e566f24e52a40f1aba1260731a9bc6b", "spa": false}'></script>
 </body>
 </html>
