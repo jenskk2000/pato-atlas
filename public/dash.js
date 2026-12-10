@@ -40,7 +40,7 @@ window.renderProgress = () => {
   const grid = `<section class="dpanel"><div class="dhead"><h3>All ${Sx.length} slides</h3>
       <span class="dleg"><i class="ok"></i>Passed <i class="again"></i>Review <i></i>Not done · ⚑ difficult · % = best OSCE score</span></div>
     ${Object.entries(ORG).map(([k,v])=>`<div class="orgrow"><span class="on">${v.en||v}</span><div class="pchips">${Sx.filter(s=>s.org===k).map(s=>{
-      const o = P.osce[s.id], sf = P.self[s.id]; return `<a class="pchip ${st(s.id)||""}${F[s.id]?" flagged":""}" data-s="${s.id}" title="${nm(s)}${o?` · OSCE best ${o.best}%, ${o.n}×`:""}${sf?` · blind test: Know it ${sf.ok||0}×, Review ${sf.again||0}×`:""}">${nm(s)}${o?`<small>${o.best}%</small>`:""}</a>`; }).join("")}</div></div>`).join("")}
+      const o = P.osce[s.id], sf = P.self[s.id]; return `<a class="pchip ${st(s.id)||""}${F[s.id]?" flagged":""}" data-s="${s.id}" title="${nm(s)}${o?` · OSCE best ${o.best}%, ${o.n}×`:""}${sf?` · OSCE test: Know it ${sf.ok||0}×, Review ${sf.again||0}×`:""}">${nm(s)}${o?`<small>${o.best}%</small>`:""}</a>`; }).join("")}</div></div>`).join("")}
   </section>`;
 
   // slides the user marked "Difficult" in the atlas
@@ -66,7 +66,7 @@ window.renderProgress = () => {
   const reset = `<section class="dfoot"><p class="note">Saved only in this browser (not on other devices). Clearing site data clears it too.</p>
     ${confirmReset ? `<span class="rconf">Clear all progress: OSCE scores, markers quiz and mix-ups? <button class="btn again" id="dreset2">Yes, clear it</button><button class="btn" id="dcancel">Cancel</button></span>` : `<button class="btn" id="dreset">Reset progress</button>`}</section>`;
 
-  main.innerHTML = `<div class="dash">${empty?`<p class="lead">Nothing logged yet. Run OSCE stations in the blind test or take the markers quiz, and your progress shows up here.</p>`:""}${tiles}${cont}${flagP}${weak}${grid}${reset}</div>`;
+  main.innerHTML = `<div class="dash">${empty?`<p class="lead">Nothing logged yet. Run stations in the OSCE test or take the markers quiz, and your progress shows up here.</p>`:""}${tiles}${cont}${flagP}${weak}${grid}${reset}</div>`;
   main.querySelectorAll("[data-osce]").forEach(b=>b.onclick=()=>{ const id=b.dataset.osce;
     org="alle"; p1only=false; q=""; const si=document.getElementById("search"); if(si) si.value="";
     qMode="mcq"; try{ localStorage.setItem("pato-qmode", JSON.stringify("mcq")); }catch(e){}
