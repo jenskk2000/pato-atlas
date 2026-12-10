@@ -33,32 +33,71 @@ async function accessOK(req, env) {
   } catch { return false; }
 }
 
-function parseRange(h, size) {
-  const m = /^bytes=(\d*)-(\d*)$/.exec(h || ""); if (!m) return null;
-  let start, end;
-  if (m[1] === "") { const n = +m[2]; start = Math.max(0, size - n); end = size - 1; }
-  else { start = +m[1]; end = m[2] === "" ? size - 1 : Math.min(+m[2], size - 1); }
-  if (start > end || start >= size) return null;
-  return { offset: start, length: end - start + 1 };
-}
+// Tiles and clips never change once uploaded, so they are cached hard: in the browser (no re-check for 30 days)
+// and in Cloudflare's edge cache, so a tile that anyone near you has already opened comes back in a few ms
+// instead of the ~0.5-0.8 s an R2 read takes. Whole clips are cached too; the cache then answers the video
+// player's byte-range requests itself. A missing tile (blank background, never uploaded) is cached as 404.
+const KEEP = 30 * 86400, KEEP_404 = 86400;
+const inflight = new Set();   // clips being copied into the edge cache by this isolate
+const typeOf = key => key.endsWith(".mp4") ? "video/mp4" : key.endsWith(".webp") ? "image/webp" :
+  key.endsWith(".json") ? "application/json" : "application/octet-stream";
 
-async function media(req, env, key) {
-  const head = await env.MEDIA.head(key);
-  if (!head) return new Response("Not found", { status: 404 });
-  const size = head.size, type = head.httpMetadata?.contentType ||
-    (key.endsWith(".mp4") ? "video/mp4" : key.endsWith(".webp") ? "image/webp" : key.endsWith(".json") ? "application/json" : "application/octet-stream");
-  const base = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "private, max-age=604800", "ETag": head.httpEtag };
-  const rng = req.headers.get("Range") ? parseRange(req.headers.get("Range"), size) : null;
-  if (req.headers.get("Range") && !rng) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
-  const obj = await env.MEDIA.get(key, rng ? { range: rng } : {});
-  if (!obj) return new Response("Not found", { status: 404 });
-  if (rng) return new Response(obj.body, { status: 206, headers: { ...base, "Content-Length": String(rng.length),
-    "Content-Range": `bytes ${rng.offset}-${rng.offset + rng.length - 1}/${size}` } });
-  return new Response(obj.body, { headers: { ...base, "Content-Length": String(size) } });
+async function media(req, env, ctx, key) {
+  const shared = env.PUBLIC === "1" ? "public" : "private";
+  const cc = s => `${shared}, max-age=${s}, immutable`;
+  const cache = caches.default;
+  const cacheUrl = new URL(req.url).origin + "/" + key;   // no query string, no cookies
+  const rh = req.headers.get("Range");
+  const lookup = new Request(cacheUrl, { headers: rh ? { Range: rh } : {} });
+  let hit = null;
+  try { hit = await cache.match(lookup); } catch {}
+  if (hit) {
+    const r = new Response(hit.body, hit);
+    r.headers.set("Cache-Control", cc(hit.status === 404 ? KEEP_404 : KEEP));
+    r.headers.set("X-Edge-Cache", "HIT");
+    return r;
+  }
+  // One R2 call (no separate head): R2 reads the Range header itself.
+  let obj;
+  try { obj = await env.MEDIA.get(key, rh ? { range: req.headers } : {}); }
+  catch {   // unsatisfiable range
+    const h = await env.MEDIA.head(key);
+    return new Response(null, { status: 416, headers: h ? { "Content-Range": `bytes */${h.size}` } : {} });
+  }
+  if (!obj) {
+    const nf = (c, edge) => new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain", "Cache-Control": c, "X-Edge-Cache": edge } });
+    ctx.waitUntil(cache.put(cacheUrl, nf(`public, max-age=${KEEP_404}`, "MISS")).catch(() => {}));
+    return nf(cc(KEEP_404), "MISS");
+  }
+  const size = obj.size, type = obj.httpMetadata?.contentType || typeOf(key);
+  const base = { "Content-Type": type, "Accept-Ranges": "bytes", "ETag": obj.httpEtag, "X-Edge-Cache": "MISS" };
+  if (rh && obj.range) {
+    const off = obj.range.suffix != null ? size - obj.range.suffix : (obj.range.offset ?? 0);
+    const len = obj.range.length ?? size - off;
+    // The player asked for part of a clip: answer from R2 now, and copy the whole clip into the edge cache
+    // in the background so its later range requests (and other viewers) are served from there.
+    if (!inflight.has(key)) {
+      inflight.add(key);
+      ctx.waitUntil((async () => {
+        try {
+          const full = await env.MEDIA.get(key);
+          if (full) await cache.put(cacheUrl, new Response(full.body, { headers: {
+            "Content-Type": type, "Content-Length": String(size), "ETag": full.httpEtag, "Accept-Ranges": "bytes",
+            "Cache-Control": `public, max-age=${KEEP}` } }));
+        } catch {} finally { inflight.delete(key); }
+      })());
+    }
+    return new Response(obj.body, { status: 206, headers: { ...base, "Cache-Control": cc(KEEP), "Content-Length": String(len),
+      "Content-Range": `bytes ${off}-${off + len - 1}/${size}` } });
+  }
+  const [toClient, toCache] = obj.body.tee();
+  ctx.waitUntil(cache.put(cacheUrl, new Response(toCache, { headers: { ...base, "Content-Length": String(size),
+    "Cache-Control": `public, max-age=${KEEP}` } })).catch(() => {}));
+  return new Response(toClient, { headers: { ...base, "Content-Length": String(size), "Cache-Control": cc(KEEP) } });
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (env.PUBLIC === "1") {
       // Open site: anyone with the link gets in (owner's choice, 8 Dec 2026). Set PUBLIC to "0" to require login again.
     } else if (env.ACCESS_TEAM && env.ACCESS_AUD) {
@@ -69,7 +108,7 @@ export default {
     const url = new URL(req.url), p = decodeURIComponent(url.pathname);
     if (p.startsWith("/dz/") || p.startsWith("/clips/")) {
       if (p.includes("..")) return new Response("Bad path", { status: 400 });
-      return media(req, env, p.slice(1));
+      return media(req, env, ctx, p.slice(1));
     }
     const res = await env.ASSETS.fetch(req);
     const r = new Response(res.body, res);
