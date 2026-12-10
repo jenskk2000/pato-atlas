@@ -664,7 +664,7 @@ function tipsHTML(s){
   const dont = a.filter(x=>x.k==="dont"), ex = a.filter(x=>x.k!=="dont");
   return `<div class="tips">
     ${dont.map(x=>`<p class="dont"><b>Don't say it wrong:</b> <span class="q">${x.q}</span>${tipLink(s,x.t)}</p>`).join("")}
-    ${ex.length?`<details><summary>His words on the exam (${ex.length})</summary><ul>${ex.map(x=>`<li><span class="q">${x.q}</span>${tipLink(s,x.t)}</li>`).join("")}</ul></details>`:""}
+    ${ex.length?`<details open><summary>His words on the exam (${ex.length})</summary><ul>${ex.map(x=>`<li><span class="q">${x.q}</span>${tipLink(s,x.t)}</li>`).join("")}</ul></details>`:""}
   </div>`;
 }
 function cardHTML(s){
