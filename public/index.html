@@ -128,8 +128,6 @@ dd{margin:0}
 .mk h4{margin:0 0 4px; font-size:11px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.07em}
 .mk div{display:grid; grid-template-columns:6.5em 1fr; gap:8px}
 .mk div>b{color:var(--muted); font-weight:500}
-.online{font-size:13px; color:var(--muted); display:flex; flex-wrap:wrap; gap:4px 14px; align-items:baseline}
-.online a{color:var(--link)}
 .qmode{display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; justify-self:start}
 .qmode button{border:0; background:var(--surface); color:var(--muted); padding:7px 14px; font-size:14px; cursor:pointer}
 .qmode button[aria-pressed="true"]{background:var(--hema); color:var(--surface); font-weight:600}
@@ -523,7 +521,7 @@ const T = {
   p1t:"Prioritet 1", p2t:"Prioritet 2", mainT:"Kursets hovedsnit", trainT:"Træningscase",
   mkT:"Markører (underviserens liste 2026)", mkL:{i:"IHC",m:"Molekylært",s:"Serum",u:"Urin",n:"Bemærk"}, lecT:"Underviserens fokus", lecSay:"Svar", lecRoute:"Sådan går han snittet igennem", lecExam:"Det skal du kunne", lecSkip:"Spild ikke tid på", lecTrap:"Fælde:", lecSoon:"Underviserens fokus tilføjes, når Micro4 (placenta og pædiatri) er lagt op.",
   dPrep:"Præparat", dOrgan:"Organ", dLow:"Lav forst.", dHigh:"Høj forst.", dKlin:"Klinik",
-  caseSum:"UiO-casen", okB:"Kan den", againB:"Øv igen", mic:"Åbn i virtuelt mikroskop", onT:"Online (virker uden de andre artefakter):", onCase:"UiO-casen", onLogin:"UiO-login", lect:"▶ Underviserens gennemgang", lectTip:"Optagelse i Panopto (kræver UiO-login)", zoom:"Zoom i fuld opløsning", zoomQ:"Zoom i snittet", zHome:"Hele snittet", zFull:"Fuld skærm", zClose:"Luk (Esc)", zInfo:"Træk for at flytte · scroll/knib for at zoome · dobbeltklik zoomer ind", zLoad:"Indlæser viewer …", zUnknown:"Ukendt snit",
+  caseSum:"UiO-casen", okB:"Kan den", againB:"Øv igen", lect:"▶ Underviserens gennemgang", zoom:"Zoom i fuld opløsning", zoomQ:"Zoom i snittet", zHome:"Hele snittet", zFull:"Fuld skærm", zClose:"Luk (Esc)", zInfo:"Træk for at flytte · scroll/knib for at zoome · dobbeltklik zoomer ind", zLoad:"Indlæser viewer …", zUnknown:"Ukendt snit",
   qTitle:"Hvilket snit er det?", qPrompt:"Start med oversigten. Beskriv højt, før du åbner svaret, og zoom derefter ind. Billederne er de originale snit uden tekst.",
   qHint:"Vis den kliniske case (kan afsløre svaret)", reveal:"Vis svar", skip:"Spring over", back:"Forrige", ctr:(i,n)=>`Snit ${i} af ${n} i runden`, peek:"Vis svar", peeked:"Svaret er vist og tæller ikke med.", knew:"Jeg kunne den", rep:"Øv igen", next:"Næste",
   qStats:(o,a)=>`Denne runde: ${o} rigtige · ${a} til gentagelse. Snit markeret "Øv igen" kommer oftere.`,
@@ -544,7 +542,7 @@ const T = {
   p1t:"Priority 1", p2t:"Priority 2", mainT:"Core course slide", trainT:"Training case",
   mkT:"Markers (lecturer's list 2026)", mkL:{i:"IHC",m:"Molecular",s:"Serum",u:"Urine",n:"Note"}, lecT:"Lecturer's focus", lecSay:"Answer", lecRoute:"How he works through the slide", lecExam:"What you need to know", lecSkip:"Don't waste time on", lecTrap:"Trap:", lecSoon:"The lecturer's focus will be added once Micro4 (placenta and paediatrics) is posted.",
   dPrep:"Specimen", dOrgan:"Organ", dLow:"Low power", dHigh:"High power", dKlin:"Clinical",
-  caseSum:"UiO case", okB:"Know it", againB:"Review", mic:"Open in virtual microscope", onT:"Online (works without the other artifacts):", onCase:"UiO case page", onLogin:"UiO login", lect:"▶ Lecturer walkthrough", lectTip:"Panopto recording (UiO login required)", zoom:"Zoom at full resolution", zoomQ:"Zoom into the slide", zHome:"Whole slide", zFull:"Full screen", zClose:"Close (Esc)", zInfo:"Drag to move · scroll/pinch to zoom · double-click zooms in", zLoad:"Loading viewer …", zUnknown:"Unknown slide",
+  caseSum:"UiO case", okB:"Know it", againB:"Review", lect:"▶ Lecturer walkthrough", zoom:"Zoom at full resolution", zoomQ:"Zoom into the slide", zHome:"Whole slide", zFull:"Full screen", zClose:"Close (Esc)", zInfo:"Drag to move · scroll/pinch to zoom · double-click zooms in", zLoad:"Loading viewer …", zUnknown:"Unknown slide",
   qTitle:"Which slide is this?", qPrompt:"Start with the overview. Describe it out loud before revealing the answer, then zoom in. These are the original slides without any labels.",
   qHint:"Show the clinical case (may give it away)", reveal:"Show answer", skip:"Skip", back:"Previous", ctr:(i,n)=>`Slide ${i} of ${n} this round`, peek:"Show answer", peeked:"Answer shown; not counted.", knew:"I knew it", rep:"Review again", next:"Next",
   qStats:(o,a)=>`This round: ${o} correct · ${a} to review. Slides marked "Review" come up more often.`,
@@ -653,12 +651,9 @@ function statusButtons(s){
 }
 const flagBtn = s => `<button class="flag" data-flag="${s.id}" aria-pressed="${!!flags[s.id]}" title="Mark this slide as difficult (saved in this browser)">⚑ Difficult</button>`;
 // The lecturer's exact words about the exam for this slide (tips.js), each with a link that plays the lecture
-// from that moment: in the zoom page's clip player when the slide has one, otherwise on Panopto.
-function tipLink(s,t){ const c=LECT[s.id]; if(!c) return "";
-  const inPage = c.c && hasDZ(s);
-  if(!inPage && !c.id) return "";
-  const href = inPage ? dzUrl(s,true,"a")+"-t"+t : `https://uio.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=${c.id}&start=${t}`;
-  return `<a class="tsl" href="${href}" ${inPage?'target="_top" data-nav':'target="_blank" rel="noopener"'} title="Hear him say it (${c.n} ${fmtT(t)})">▶ ${c.n} ${fmtT(t)}</a>`; }
+// from that moment in the zoom page's clip player.
+function tipLink(s,t){ const c=LECT[s.id]; if(!c || !c.c || !hasDZ(s)) return "";
+  return `<a class="tsl" href="${dzUrl(s,true,"a")+"-t"+t}" target="_top" data-nav title="Hear him say it (${c.n} ${fmtT(t)})">▶ ${c.n} ${fmtT(t)}</a>`; }
 function tipsHTML(s){
   const a = (window.TIPS||{})[s.id]; if(!a||!a.length) return "";
   const dont = a.filter(x=>x.k==="dont"), ex = a.filter(x=>x.k!=="dont");
@@ -677,7 +672,6 @@ function cardHTML(s){
      ${cardTopHTML(s)}
      ${tipsHTML(s)}
      <div class="actions">${hasDZ(s)?`<a class="btn zoom" href="${dzUrl(s,true)}" target="_top" data-nav>${t().zoom}</a>`:""}${lectBtn(s,"a")}</div>
-     ${onlineHTML(s)}
    </div>
    <div class="detail">${stepsHTML(s,{noChips:true})}</div>
    </article>`;
@@ -758,7 +752,6 @@ function renderQuiz(next){
         <div class="body">${cardBodyHTML(s)}</div>
         <details><summary>${t().annotCmp}</summary><img class="annot" src="${annImgs(s)[0]}" alt="${tx(s.name)}" data-lb></details>
         <div class="actions"><button class="btn ok" data-q="ok">${t().knew}<span class="kbd">1</span></button><button class="btn again" data-q="again">${t().rep}<span class="kbd">2</span></button>${lectBtn(s,"q")}</div>
-        ${onlineHTML(s)}
       </div>`:`<div class="actions"><button class="btn primary" id="reveal">${t().reveal}<span class="kbd" style="color:inherit">␣</span></button></div>`}
       <p class="stats">${t().qStats(qSession.ok,qSession.again)}</p>
       <p class="stats">${t().keysHelp}</p>
@@ -815,8 +808,7 @@ function renderMCQ(next){
       <div class="mqdone"><h3>${tx(s.name)}</h3><p class="score${mq.peek?" peek":""}">${mq.peek?t().peeked:mt().done(mq.score,n)}</p>
         <ul class="keys">${tx(s.keys).map(k=>`<li>${k}</li>`).join("")}</ul>
         <details open><summary>${mt().full}</summary><div class="body">${stepsHTML(s)}</div></details>
-        <div class="actions"><button class="btn primary" id="mqnext">${mt().nextSt}<span class="kbd" style="color:inherit">↵</span></button>${lectBtn(s,"q")}</div>
-        ${onlineHTML(s)}</div>`
+        <div class="actions"><button class="btn primary" id="mqnext">${mt().nextSt}<span class="kbd" style="color:inherit">↵</span></button>${lectBtn(s,"q")}</div></div>`
     : `<p class="mqq"><span class="mql">${mt().of(mq.i+1,n)}</span><span class="mqt">${Q.q}</span></p><div class="opts">${optHTML}</div>${fb}
        ${mq.pick!==null?`<div class="actions"><button class="btn primary" id="mqgo">${last?mt().done(mq.score,n)+" →":mt().next}<span class="kbd" style="color:inherit">↵</span></button></div>`:""}`;
   main.innerHTML = modeBar() + `<section class="quiz mcq">
@@ -1032,19 +1024,9 @@ const DZI = window.DZ || {};
 const hasDZ = s => !!DZI[s.id];
 const LECT = window.LECT || {};
 const fmtT = x => Math.floor(x/60)+":"+String(x%60).padStart(2,"0");
-const lectBtn = (s,from) => { const c=LECT[s.id]; if(!c) return "";
-  const inPage = c.c && hasDZ(s); if(!inPage && !c.id) return "";
-  const href = inPage ? dzUrl(s,true,from)+"-clip" : `https://uio.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=${c.id}&start=${c.t}`;
-  const tip = inPage ? (L==="da"?"Klippet afspilles oven på det zoombare snit":"The clip plays on top of the zoomable slide") : t().lectTip;
-  return `<a class="btn lect" href="${href}" ${inPage?'target="_top" data-nav':'target="_blank" rel="noopener"'} title="${tip} (${c.n} ${fmtT(c.t)}–${fmtT(c.e)})">${t().lect} · ${Math.max(1,Math.round((c.e-c.t)/60))} min${inPage?"":" ↗"}</a>`; };
-const UIODIR = {cervix:"cervix",corpus:"corpus",ovarie:"ovarier",placenta:"placenta",testis:"testis",paed:"pediatri"};
-const uioUrl = s => `https://studmed.uio.no/elaring/fag/patologi/kurs_m6/${UIODIR[s.org]}/${s.main?"":"var/"}${s.id}.html`;
-const onlineHTML = s => { const c=LECT[s.id];
-  return `<div class="online"><span>${t().onT}</span>
-    <a href="${uioUrl(s)}" target="_blank" rel="noopener">${t().onCase} ↗</a>
-    <a href="${MIC+s.mic}" target="_blank" rel="noopener">${t().mic} ↗</a>
-    ${c&&c.id?`<a href="https://uio.cloud.panopto.eu/Panopto/Pages/Viewer.aspx?id=${c.id}&start=${c.t}" target="_blank" rel="noopener">▶ Panopto ${c.n} ${fmtT(c.t)} (${t().onLogin}) ↗</a>`:""}
-  </div>`; };
+const lectBtn = (s,from) => { const c=LECT[s.id]; if(!c || !c.c || !hasDZ(s)) return "";
+  const tip = L==="da"?"Klippet afspilles oven på det zoombare snit":"The clip plays on top of the zoomable slide";
+  return `<a class="btn lect" href="${dzUrl(s,true,from)+"-clip"}" target="_top" data-nav title="${tip} (${c.n} ${fmtT(c.t)}–${fmtT(c.e)})">${t().lect} · ${Math.max(1,Math.round((c.e-c.t)/60))} min</a>`; };
 const dzUrl = (s,named,from) => DZI[s.id].url + '#' + L + '-v2' + (named?'-navn':'') + '-' + (from||'a') + '_' + s.id;
 let dzOpen=false, osdP=null, viewer=null;
 function loadOSD(){

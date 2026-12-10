@@ -4,7 +4,6 @@ window.ORG = {
   ovarie:{da:"Ovarie og tuba",en:"Ovary and tube"}, placenta:{da:"Graviditet og placenta",en:"Gestation and placenta"},
   testis:{da:"Testis",en:"Testis"}, paed:{da:"Pædiatri",en:"Paediatrics"}
 };
-window.MIC = "https://elaring.mikro.uiocloud.no/public-images/3776/";
 window.S = [
 // ---------- CERVIX ----------
 {id:"c1", org:"cervix", p:1, main:true, n:3, mic:"5595?storage=5584",

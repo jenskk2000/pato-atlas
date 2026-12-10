@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", ()=>{
     while((m = RE.exec(txt))){ const i = hit(m[1]); if(i>=0) seen[i].add(s.id); } }
   const mkSlugs = new Set(); for(const g of MXG) for(const sg of g.sub) for(const m of sg.m) mkSlugs.add(m.k.toLowerCase().replace(/[^a-z0-9]+/g,"-"));
   // mark the first occurrence of each term per card/answer
-  const SKIP = "a,button,.mkc,.gl,h1,h2,h3,h4,summary,.stepq,.keys,.say,.tags,.meta,.legend,.online,.thumbs,figcaption,svg,.diag,.gtabs,.capline,.qmode,input,textarea,#glpop,.mxqq,.mxfilt,.mxtop,.dash .tiles";
+  const SKIP = "a,button,.mkc,.gl,h1,h2,h3,h4,summary,.stepq,.keys,.say,.tags,.meta,.legend,.thumbs,figcaption,svg,.diag,.gtabs,.capline,.qmode,input,textarea,#glpop,.mxqq,.mxfilt,.mxtop,.dash .tiles";
   const BOX = "article.card,.answer,.mqdone,.pair,.mrow,.contr>div,.three a";
   const mark = root => {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n =>
