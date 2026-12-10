@@ -518,7 +518,7 @@ footer{max-width:1240px; margin:0 auto; padding:8px 16px 40px; font-size:13px; c
 const T = {
  da:{title:"Patologi-atlas til OSCE, modul 6",
   intro:"Alle 40 snit fra UiO's patologikursus for modul 6. Hvert snit vises med de originale billeder fra kursets virtuelle mikroskop (oversigt, lav og høj forstørrelse) og med annoterede billeder fra kompendiet. Til hvert snit står det, du skal se efter: præparattype, hvordan du genkender organet, fund ved lav og høj forstørrelse, de tre kernefund du skal sige højt og den nærmeste differentialdiagnose.",
-  atlas:"Atlas", quiz:"Blindtest", pairs:"Forvekslingspar", all:"Alle", p1:"Kun prioritet 1", search:"Søg snit …",
+  atlas:"Atlas", quiz:"OSCE-test", pairs:"Forvekslingspar", all:"Alle", p1:"Kun prioritet 1", search:"Søg snit …",
   prog:(o,a,n)=>`${o} af ${n} kan · ${a} øv igen`,
   tplTitle:"Sådan beskriver du et snit (sig det højt i denne rækkefølge)",
   tpl:["<b>Præparat:</b> biopsi, konisering, udskrab eller resektat?","<b>Organ:</b> hvilke normale strukturer ser jeg?","<b>Lav forstørrelse:</b> arkitektur, afgrænsning, cyster, papiller.","<b>Høj forstørrelse:</b> atypi, K/C-ratio, mitoser, nekrose, særlige fund.","<b>Invasion og rand:</b> basalmembran, stroma, fri rand?","<b>Diagnose:</b> nærmeste differentialdiagnose og én klinisk pointe."],
@@ -539,7 +539,7 @@ const T = {
   foot:"Originale billeder: skærmbilleder fra UiO's virtuelle mikroskop (Pathology course for module 6). Annoterede billeder: \"Pathology – Module 6 Study Notes\" (M. I. Mustapha). Din status (Kan den / Øv igen) gemmes kun i denne browser. Billederne er undervisningsmateriale, så del ikke siden bredt."},
  en:{title:"Pathology atlas for the OSCE, module 6", markers:"Markers & genetics", progress:"My progress",
   intro:"All 40 slides from UiO's module 6 pathology course. Each slide is shown with the original images from the course's virtual microscope (overview, low and high power) and with annotated images from the study notes. For each slide you get what to look for: specimen type, how to recognise the organ, low- and high-power findings, the three key findings to say out loud, and the closest differential diagnosis.",
-  atlas:"Atlas", quiz:"Blind test", pairs:"Look-alikes", all:"All", p1:"Priority 1 only", search:"Search slides …",
+  atlas:"Atlas", quiz:"OSCE test", pairs:"Look-alikes", all:"All", p1:"Priority 1 only", search:"Search slides …",
   prog:(o,a,n)=>`${o} of ${n} known · ${a} to review`,
   tplTitle:"How to describe a slide (say it out loud in this order)",
   tpl:["<b>Specimen:</b> biopsy, cone, curettings or resection?","<b>Organ:</b> which normal structures can I see?","<b>Low power:</b> architecture, circumscription, cysts, papillae.","<b>High power:</b> atypia, N/C ratio, mitoses, necrosis, special features.","<b>Invasion and margins:</b> basement membrane, stroma, free margin?","<b>Diagnosis:</b> closest differential and one clinical point."],
@@ -855,13 +855,13 @@ const PT = {
   da:{browse:"Gennemse", drill:"Øv: Hvilken er hvilken?", which:n=>`Hvilket billede viser <b>${n}</b>?`, right:"Rigtigt.", wrong:l=>`Nej, det var billede ${l}.`,
       next:"Næste par", stats:(n,ok)=>`${n} par øvet · ${ok} helt rigtige`, allOk:"Alle rigtige.", someWrong:"Parret kommer igen om lidt.",
       showCmp:"Vis forskelle", tb:"Placenta og pædiatri bygger på kort og lærebog, indtil Micro4-forelæsningen (2026) er gennemgået.",
-      conf:"Dine forvekslinger", confP:"Fra blindtestens diagnosespørgsmål og fra øvelsen her: snittet og det, du troede, det var.",
+      conf:"Dine forvekslinger", confP:"Fra OSCE-testens diagnosespørgsmål og fra øvelsen her: snittet og det, du troede, det var.",
       confRow:(a,b,n)=>`<b>${a}</b> → du svarede <b>${b}</b> · ${n}×`, cmp:"Sammenlign", reset:"Nulstil", close:"Luk",
       adhocQ:"Der er ingen færdig tabel for netop dette par. Sammenlign nøglefund og differentialdiagnose.", or:"eller", enl:"Forstør", feat:"Træk"},
   en:{browse:"Browse", drill:"Drill: Which is which?", which:n=>`Which image shows <b>${n}</b>?`, right:"Correct.", wrong:l=>`No, it was image ${l}.`,
       next:"Next pair", stats:(n,ok)=>`${n} pairs drilled · ${ok} fully correct`, allOk:"All correct.", someWrong:"This pair will come back shortly.",
       showCmp:"Show differences", tb:"Placenta and paediatrics are based on the cards and textbook until the Micro4 lecture (2026) has been reviewed.",
-      conf:"Your confusions", confP:"From the blind test's diagnosis question and from the drill here: the slide, and what you took it for.",
+      conf:"Your confusions", confP:"From the OSCE test's diagnosis question and from the drill here: the slide, and what you took it for.",
       confRow:(a,b,n)=>`<b>${a}</b> → you answered <b>${b}</b> · ${n}×`, cmp:"Compare", reset:"Reset", close:"Close",
       adhocQ:"There is no ready-made table for this exact pair. Compare key findings and differential diagnosis.", or:"or", enl:"Enlarge", feat:"Feature"}
 };
