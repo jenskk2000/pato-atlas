@@ -5,6 +5,10 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "pato-atlas-media" }],
   "workers_dev": true,
+  "routes": [
+    { "pattern": "aiprof.dk", "custom_domain": true },
+    { "pattern": "www.aiprof.dk", "custom_domain": true }
+  ],
   "preview_urls": false,
   "vars": { "PUBLIC": "1", "ACCESS_TEAM": "floral-moon-df51.cloudflareaccess.com", "ACCESS_AUD": "299bae657e78504506dd03d10221980a90eb8a25b930e685b5c72608e5eef052" }
 }
