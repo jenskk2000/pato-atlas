@@ -49,6 +49,10 @@ const DIAG = {
 // ---------- card body ----------
 const pairsOf = id => PAIRS.map((p,i)=>({p,i})).filter(x=>x.p.ids.includes(id));
 window.mkChips = id => (BY[id]||[]).length ? `<div class="mkchips">${BY[id].map(x=>`<button class="mkc ${PCLS[x.p]}" data-mk="${slug(x.k)}" title="${x.n?x.n+' · ':''}See ${x.k} in Markers">${x.k}${PTXT[x.p]?` <small>${PTXT[x.p]}</small>`:""}</button>`).join("")}</div>` : "";
+// The clinical / public-health tail (ph.js): one line with Norwegian sources, last in step 6.
+const esc = t => t.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+window.phHTML = id => { const p = (window.PH||{})[id]; if(!p) return "";
+  return `<p class="ph"><b>Public health (Norway):</b> ${p.x} <span class="phsrc">Source: ${p.s.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`).join("; ")}</span></p>`; };
 window.stepsHTML = (s, o={}) => {
   const c = CARDS[s.id]; if(!c) return "";
   return `<ol class="steps">${c.steps.map((st,i)=>`<li class="step"><span class="num">${i+1}</span><div>
@@ -59,6 +63,7 @@ window.stepsHTML = (s, o={}) => {
      ${i===3&&pairsOf(s.id).length?`<p class="pairs">Look-alikes: ${pairsOf(s.id).map(x=>`<a data-pair="${x.i}">${tx(x.p.t)}</a>`).join(" · ")}</p>`:""}
      ${st.d&&DIAG[st.d]?DIAG[st.d](s.id):""}
      ${(st.k||[]).map(k=>`<p class="skip"><b>Don't waste time on:</b> ${k.x}</p>`).join("")}
+     ${i===5?phHTML(s.id):""}
      </div></div></li>`).join("")}</ol>`;
 };
 window.cardTopHTML = s => {
