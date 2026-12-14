@@ -124,7 +124,41 @@ else {
   const ts = new OpenSeadragon.DziTileSource(M.W, M.H, M.T, 0, `dz/${ID}/`, "webp");
   ts.getTileUrl = (L,x,y) => `dz/${ID}/${L}/${x}_${y}.webp`;
   const ex = ts.tileExists.bind(ts); ts.tileExists = (L,x,y) => L <= M.top && ex(L,x,y);
+  maskTiles(ts);
   viewer.open(ts);
+}
+// Scan defects painted white as tiles arrive, so they vanish at every zoom level and in the navigator
+// without re-uploading tiles (browsers cache tiles for 30 days). Boxes are [x0,y0,x1,y1] in full-resolution pixels.
+// c3: a stray high-power patch was stitched into the blank area above the tissue (full-res tiles 18-19 x 0-1).
+function maskTiles(ts){
+  const boxes = ({ c3: [[36864, 0, 40960, 4096]] })[ID];
+  if(!boxes) return;
+  const dl = ts.downloadTileStart.bind(ts);
+  ts.downloadTileStart = ctx => {
+    const m = /\/(\d+)\/(\d+)_(\d+)\.webp/.exec(ctx.src || "");
+    if(!m) return dl(ctx);
+    const L = +m[1], x = +m[2], y = +m[3], s = Math.pow(2, M.maxL - L), T = M.T;
+    const hit = boxes.map(([a,b,c,d]) => [Math.floor(a/s)-x*T, Math.floor(b/s)-y*T, Math.ceil(c/s)-x*T, Math.ceil(d/s)-y*T])
+                     .filter(([a,b,c,d]) => c > 0 && d > 0 && a < T && b < T);
+    if(!hit.length) return dl(ctx);
+    const fin = ctx.finish, finish = (...a) => fin.apply(ctx, a);
+    ctx.finish = (img, req, err) => {
+      if(!img) return finish(img, req, err);
+      try{
+        const cv = document.createElement("canvas"); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+        const g = cv.getContext("2d"); g.drawImage(img, 0, 0); g.fillStyle = "#fff";
+        hit.forEach(([a,b,c,d]) => g.fillRect(a, b, c-a, d-b));
+        cv.toBlob(bl => {
+          if(!bl) return finish(img, req, err);
+          const out = new Image();
+          out.onload = () => { URL.revokeObjectURL(out.src); finish(out, req); };
+          out.onerror = () => finish(img, req, err);
+          out.src = URL.createObjectURL(bl);
+        });
+      }catch(e){ finish(img, req, err); }
+    };
+    dl(ctx);
+  };
 }
 document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
   const a=b.dataset.a;
