@@ -56,8 +56,15 @@ if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.g
   new MutationObserver(()=>{ if(!pan.hidden) v.preload="auto"; window.dispatchEvent(new Event("clipstate")); }).observe(pan,{attributes:true,attributeFilter:["hidden"]});
   if(!pan.hidden) v.preload="auto";
   ["play","playing","pause","waiting","stalled","canplay","canplaythrough","ended","emptied"].forEach(e=>v.addEventListener(e,()=>window.dispatchEvent(new Event("clipstate"))));
-  btn.onclick=()=>{ if(pan.hidden){ pan.hidden=false; if(!v.dataset.k) load(0,0,true); else v.play().catch(()=>{}); } else { pan.hidden=true; v.pause(); } };
-  document.getElementById("clipx").onclick=()=>{ pan.hidden=true; v.pause(); };
+  // Closing the panel lets go of the video's buffered data (memory); reopening resumes at the same second.
+  let resume=null;
+  function close(){ pan.hidden=true; v.pause();
+    if(v.dataset.k){ resume={c:cur,k:i,t:v.currentTime}; v.removeAttribute("src"); delete v.dataset.k; v.load(); } }
+  function open(){ pan.hidden=false;
+    if(resume){ const r=resume; resume=null; use(r.c); load(r.k,r.t,true); }
+    else if(!v.dataset.k) load(0,0,true); else v.play().catch(()=>{}); }
+  btn.onclick=()=>{ if(pan.hidden) open(); else close(); };
+  document.getElementById("clipx").onclick=close;
   document.getElementById("clipprev").onclick=()=>{ if(i>0) load(i-1,0,true); else v.currentTime=0; };
   document.getElementById("clipnext").onclick=()=>{ if(i+1<P.length) load(i+1,0,true); };
   document.getElementById("clipbig").onclick=()=>pan.classList.toggle("big");
@@ -75,8 +82,14 @@ if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.g
 })();
 
 const info = document.getElementById("info"); info.textContent = T.load;
+// Memory: every cached 2048 px tile is a 16 MB canvas (and with the WebGL drawer a second 16 MB GPU copy).
+// OpenSeadragon's default cache of 200 tiles meant several GB after some panning, and Safari reloaded the page
+// ("used a lot of memory"). So: the canvas drawer (one copy per tile) and a cache sized for 2048 px tiles,
+// smaller on phones. Tiles on screen are never evicted, and evicted tiles come back from the browser's HTTP cache.
+const PHONE = matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 820;
 const viewer = OpenSeadragon({
   element: document.getElementById("osd"), showNavigationControl:false,
+  drawer:"canvas", maxImageCacheCount: PHONE ? 16 : 32,
   showNavigator:true, navigatorPosition:"TOP_RIGHT", navigatorBackground:"#fff",
   maxZoomPixelRatio:2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6,
   imageLoaderLimit:8, maxTilesPerFrame:3, timeout:120000, blendTime:0.15,
@@ -149,6 +162,7 @@ function maskTiles(ts){
         const g = cv.getContext("2d"); g.drawImage(img, 0, 0); g.fillStyle = "#fff";
         hit.forEach(([a,b,c,d]) => g.fillRect(a, b, c-a, d-b));
         cv.toBlob(bl => {
+          cv.width = cv.height = 0; // free the 16 MB scratch canvas now rather than at the next GC
           if(!bl) return finish(img, req, err);
           const out = new Image();
           out.onload = () => { URL.revokeObjectURL(out.src); finish(out, req); };
