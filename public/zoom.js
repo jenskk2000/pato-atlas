@@ -82,14 +82,16 @@ if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.g
 })();
 
 const info = document.getElementById("info"); info.textContent = T.load;
-// Memory: every cached 2048 px tile is a 16 MB canvas (and with the WebGL drawer a second 16 MB GPU copy).
-// OpenSeadragon's default cache of 200 tiles meant several GB after some panning, and Safari reloaded the page
-// ("used a lot of memory"). So: the canvas drawer (one copy per tile) and a cache sized for 2048 px tiles,
-// smaller on phones. Tiles on screen are never evicted, and evicted tiles come back from the browser's HTTP cache.
+// Memory: every cached 2048 px tile is a 16 MB canvas plus a 16 MB WebGL texture. OpenSeadragon's default
+// cache of 200 tiles meant several GB after some panning, and Safari reloaded the page ("used a lot of memory").
+// The cache is sized for 2048 px tiles instead (~0.5 GB on computers, ~0.3 GB on phones). Tiles on screen are
+// never evicted, and evicted tiles come back from the browser's HTTP cache.
+// Keep the WebGL drawer: the canvas drawer redraws every tile on the main thread while panning, which made the
+// lecture clip's sound crackle in Safari.
 const PHONE = matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 820;
 const viewer = OpenSeadragon({
   element: document.getElementById("osd"), showNavigationControl:false,
-  drawer:"canvas", maxImageCacheCount: PHONE ? 16 : 32,
+  maxImageCacheCount: PHONE ? 10 : 16,
   showNavigator:true, navigatorPosition:"TOP_RIGHT", navigatorBackground:"#fff",
   maxZoomPixelRatio:2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6,
   imageLoaderLimit:8, maxTilesPerFrame:3, timeout:120000, blendTime:0.15,
