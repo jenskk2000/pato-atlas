@@ -46,13 +46,15 @@ if(!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.g
   try{ const r=+localStorage.getItem("clipRate"); if(RATES.includes(r)) rate=r; }catch(e){}
   const setRate=r=>{ rate=r; v.defaultPlaybackRate=r; v.playbackRate=r; spd.textContent=r+"×";
     spd.title="Playback speed – click to change"; try{ localStorage.setItem("clipRate",r); }catch(e){} };
-  setRate(rate); spd.onclick=()=>setRate(RATES[(RATES.indexOf(rate)+1)%RATES.length]);
+  setRate(rate); spd.onclick=()=>{ setRate(RATES[(RATES.indexOf(rate)+1)%RATES.length]); speech.sync(); };
   v.addEventListener("loadedmetadata",()=>{ v.playbackRate=rate; });
+  const speech = fastSpeech(v, ()=>rate);
   // Smooth playback: once the panel is open the browser may buffer the whole part (a part is ~12 MB),
   // and ~40 s before a part ends the next one is requested once so the server has it ready.
   const warmed=new Set();
   v.addEventListener("timeupdate",()=>{ const n=P[i+1]; if(!n || warmed.has(n.u) || !(v.duration-v.currentTime<40)) return;
-    warmed.add(n.u); try{ fetch(n.u,{headers:{Range:"bytes=0-1"},priority:"low"}).catch(()=>{}); }catch(e){} });
+    warmed.add(n.u); try{ fetch(n.u,{headers:{Range:"bytes=0-1"},priority:"low"}).catch(()=>{}); }catch(e){}
+    speech.ahead(n.u); });
   new MutationObserver(()=>{ if(!pan.hidden) v.preload="auto"; window.dispatchEvent(new Event("clipstate")); }).observe(pan,{attributes:true,attributeFilter:["hidden"]});
   if(!pan.hidden) v.preload="auto";
   ["play","playing","pause","waiting","stalled","canplay","canplaythrough","ended","emptied"].forEach(e=>v.addEventListener(e,()=>window.dispatchEvent(new Event("clipstate"))));
@@ -183,3 +185,87 @@ document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
   else if(a==="full"){ try{ const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); p && p.catch(()=>{}); }catch(e){} }
   viewer.viewport.applyConstraints();
 });
+
+// Speech above 1x. Safari's own pitch-keeping speed-up makes the lecturer's voice crackle and sound robotic
+// at 1.5-2x (WebKit bug 225868). So above 1x the sound of the current part is decoded, sped up in a worker
+// (stretch.js, WSOLA) and played through Web Audio in step with the video, while the video's own sound is
+// turned down. Until the sped-up sound is ready (about a second; the next part is prepared ahead), or if
+// anything fails, the video's own sound plays as before. At 1x nothing changes.
+function fastSpeech(v, getRate){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const off = { sync(){}, ahead(){} };
+  if(!AC || !OAC || !window.Worker) return off;
+  let ctx=null, elemGain=null, outGain=null, worker=null, jobs=0;
+  const done = new Map(), busy = new Map();   // "url@rate" -> AudioBuffer / promise
+  let node=null, fade=null, t0=0, pos0=0, r0=1;
+  const keyOf = (url, rate)=> url+"@"+rate;
+  const live = ()=> ctx && ctx.state==="running";
+  // An AudioContext may only start inside a tap or click.
+  function unlock(){
+    try{
+      if(!ctx){ ctx = new AC();
+        try{ if(navigator.audioSession) navigator.audioSession.type = "playback"; }catch(e){}   // iPhone: play despite the silent switch, like the video does
+        outGain = ctx.createGain(); outGain.connect(ctx.destination); }
+      if(ctx.state !== "running") ctx.resume().then(sync, ()=>{});
+    }catch(e){}
+  }
+  ["pointerdown","keydown","touchend"].forEach(e=>document.addEventListener(e, unlock, {capture:true, passive:true}));
+  function route(){   // the video's own sound also goes through Web Audio, so it can be turned down
+    if(elemGain) return true;
+    if(!live()) return false;
+    try{ const src = ctx.createMediaElementSource(v); elemGain = ctx.createGain(); src.connect(elemGain); elemGain.connect(ctx.destination); return true; }
+    catch(e){ return false; }
+  }
+  function stop(){
+    if(node){ const n = node, g = fade, t = ctx.currentTime; node = null;
+      try{ g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t+0.02); n.stop(t+0.025); }catch(e){ try{ n.stop(); }catch(e2){} } }
+    if(elemGain) elemGain.gain.value = 1;
+  }
+  function prepare(url, rate){
+    const k = keyOf(url, rate);
+    if(!url || rate<=1 || done.has(k) || busy.has(k) || !live()) return;
+    const p = fetch(url).then(r=>{ if(!r.ok) throw 0; return r.arrayBuffer(); })
+      .then(ab=>new Promise((ok,no)=>{ const dc = new OAC(1, 1, 44100), q = dc.decodeAudioData(ab, ok, no); if(q && q.then) q.then(ok, no); }))
+      .then(buf=>{
+        const n = buf.length, ch = buf.numberOfChannels, mono = new Float32Array(n);
+        for(let c=0;c<ch;c++){ const d = buf.getChannelData(c); for(let j=0;j<n;j++) mono[j] += d[j] / ch; }
+        if(!worker) worker = new Worker("stretch.js");
+        const id = ++jobs, sr = buf.sampleRate;
+        return new Promise((ok,no)=>{
+          const on = e=>{ if(e.data.id!==id) return; worker.removeEventListener("message", on); ok({data:e.data.data, sr}); };
+          worker.addEventListener("message", on); worker.onerror = no;
+          worker.postMessage({id, data:mono, rate}, [mono.buffer]); }); })
+      .then(({data, sr})=>{
+        const b = ctx.createBuffer(1, data.length, sr); b.getChannelData(0).set(data);
+        done.set(k, b); busy.delete(k);
+        while(done.size > 2) done.delete(done.keys().next().value);   // ~13 MB each: keep this part and the next
+        sync(); })
+      .catch(()=>{ busy.delete(k); });
+    busy.set(k, p);
+  }
+  function sync(){
+    const rate = getRate(), url = v.currentSrc;
+    if(rate<=1 || !url || document.getElementById("clip").hidden){ stop(); return; }
+    prepare(url, rate);
+    const buf = done.get(keyOf(url, rate));
+    if(!(buf && live() && !v.paused && !v.seeking && !v.ended && v.readyState>=3) || !route()){ stop(); return; }
+    // Already playing and in step with the video? Leave it (restarting too often would itself click).
+    if(node && r0===rate && Math.abs(pos0 + (ctx.currentTime-t0)*rate - v.currentTime) < 0.15) return;
+    stop();
+    const offset = v.currentTime / rate;
+    if(offset >= buf.duration - 0.05) return;
+    const t = ctx.currentTime;
+    node = ctx.createBufferSource(); node.buffer = buf;
+    fade = ctx.createGain(); fade.gain.setValueAtTime(0, t); fade.gain.linearRampToValueAtTime(1, t+0.02);
+    node.connect(fade); fade.connect(outGain);
+    outGain.gain.value = v.muted ? 0 : v.volume;
+    t0 = t; pos0 = v.currentTime; r0 = rate;
+    node.start(t, offset);
+    elemGain.gain.value = 0;
+  }
+  ["play","playing","pause","seeking","seeked","waiting","stalled","ended","emptied","ratechange","canplay","loadedmetadata","timeupdate"].forEach(e=>v.addEventListener(e, sync));
+  v.addEventListener("volumechange", ()=>{ if(outGain) outGain.gain.value = v.muted ? 0 : v.volume; });
+  // Next part: sped up in advance so the switch has no unprocessed second.
+  return { sync, ahead(url){ try{ prepare(new URL(url, location.href).href, getRate()); }catch(e){} } };
+}
