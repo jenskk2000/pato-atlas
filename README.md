@@ -7,7 +7,7 @@ Zoom the whole slide like a virtual microscope, hear the lecturer explain it, an
 
 [**Open the atlas →**](https://pato-atlas.pato-atlas-site.workers.dev)
 
-![Desktop zoom viewer and phone OSCE test](docs/screenshots/hero.webp)
+![Zoom viewer on a cervical cone biopsy](docs/screenshots/hero.webp)
 
 `40 slides` · `6 organ groups` · `full-resolution zoom` · `lecture clips` · `works on phones` · `no account, no tracking cookies`
 
@@ -48,16 +48,6 @@ The diagnosis, the three key findings, markers, the lecturer's own words on the 
 <td><b>Guided tour</b><br>Shown on the first visit, and any time from the <b>?</b> button.<br><br><img src="docs/screenshots/tour.webp" alt="Guided tour"></td>
 </tr>
 </table>
-
-### Zoom like the virtual microscope
-![Zoomed in on a cervical cone biopsy](docs/screenshots/zoom-in.webp)
-
-### Made for phones too
-<p align="center">
-<img src="docs/screenshots/mobile.webp" width="280" alt="Atlas on a phone">
-&nbsp;&nbsp;
-<img src="docs/screenshots/mobile-quiz.webp" width="280" alt="OSCE test on a phone">
-</p>
 
 ## How it's built
 
