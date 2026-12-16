@@ -95,7 +95,8 @@ const viewer = OpenSeadragon({
   element: document.getElementById("osd"), showNavigationControl:false,
   maxImageCacheCount: PHONE ? 10 : 16,
   showNavigator:true, navigatorPosition:"TOP_RIGHT", navigatorBackground:"#fff",
-  maxZoomPixelRatio:2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6,
+  // Only levels up to M.top are stored, so the deepest zoom is capped there (2 screen pixels per stored pixel).
+  maxZoomPixelRatio: M ? 2 / Math.pow(2, M.maxL - M.top) : 2, visibilityRatio:0.5, minZoomImageRatio:0.8, animationTime:0.6,
   imageLoaderLimit:8, maxTilesPerFrame:3, timeout:120000, blendTime:0.15,
   gestureSettingsMouse:{clickToZoom:false, dblClickToZoom:true}
 });
@@ -137,7 +138,7 @@ viewer.addHandler("open", ()=>{ info.textContent = T.info; });
 viewer.addHandler("open-failed", ()=>{ info.textContent = T.fail; });
 if(!M){ info.textContent = T.fail; }
 else {
-  // Levels above M.top are not stored; OpenSeadragon simply stops zooming there.
+  // Levels above M.top are not stored (deleted in Dec 2026 to keep R2 storage inside the free 10 GB).
   const ts = new OpenSeadragon.DziTileSource(M.W, M.H, M.T, 0, `dz/${ID}/`, "webp");
   ts.getTileUrl = (L,x,y) => `dz/${ID}/${L}/${x}_${y}.webp`;
   const ex = ts.tileExists.bind(ts); ts.tileExists = (L,x,y) => L <= M.top && ex(L,x,y);
